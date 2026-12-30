@@ -1704,5 +1704,7 @@ export function createSeedDatabase(): DatabaseState {
     smsDeliveryLog: [],
     disputeEvidence: [],
     stagedEvidenceUploads: [],
+    voiceNotes: [],
+    stagedVoiceNotes: [],
   };
 }

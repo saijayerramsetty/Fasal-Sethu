@@ -367,4 +367,25 @@ CREATE POLICY dispute_evidence_participant_insert ON dispute_evidence FOR INSERT
 -- ALTER TABLE notifications ADD COLUMN IF NOT EXISTS related_id TEXT;
 -- ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT false;
 
+-- ============================================================
+-- Private Voice Notes Table (private storage paths + signed URLs)
+-- ============================================================
+CREATE TABLE voice_notes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  target_type TEXT NOT NULL CHECK (target_type IN ('dispute', 'supply_entry', 'change_request', 'negotiation_offer', 'milestone')),
+  target_id TEXT NOT NULL,
+  uploaded_by UUID NOT NULL REFERENCES users(id),
+  file_path TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  file_type TEXT NOT NULL,
+  file_size INTEGER NOT NULL CHECK (file_size > 0),
+  duration_sec NUMERIC(6,2) NOT NULL DEFAULT 0,
+  client_request_id TEXT UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
+CREATE INDEX idx_voice_notes_target ON voice_notes(target_type, target_id);
+ALTER TABLE voice_notes ENABLE ROW LEVEL SECURITY;
+
+-- Private storage bucket policy reference (voice-notes bucket must be private; access via viewer-bound signed URLs)
+-- CREATE POLICY "voice_notes_owner_insert" ON voice_notes FOR INSERT WITH CHECK (uploaded_by = auth.uid());

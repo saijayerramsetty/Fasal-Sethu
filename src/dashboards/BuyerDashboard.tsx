@@ -35,6 +35,13 @@ import {
   type EvidenceUploadItem,
 } from '../components/MultiEvidenceUploader.tsx';
 import { EvidenceGallery } from '../components/EvidenceGallery.tsx';
+import { VoiceNoteRecorder, type RecordedVoiceNote } from '../components/VoiceNoteRecorder.tsx';
+import { VoiceNoteList } from '../components/VoiceNotePlayer.tsx';
+import { VoiceInputButton } from '../components/VoiceInputButton.tsx';
+import { SyncBadge } from '../components/SyncBadge.tsx';
+import { formatSyncClock } from '../components/OfflineBanner.tsx';
+import type { OutboxAttachment, OutboxItem } from '../lib/offlineDb.ts';
+import { enqueueOutboxAction } from '../lib/syncEngine.ts';
 
 export function BuyerDashboard({
   data,
@@ -43,6 +50,10 @@ export function BuyerDashboard({
   onLanguageChange,
   onRefresh,
   deepLinkTarget,
+  isOnline = true,
+  lastSyncedAt,
+  outboxItems = [],
+  onOpenSync,
 }: {
   data: WorkspacePayload;
   token: string;
@@ -50,6 +61,10 @@ export function BuyerDashboard({
   onLanguageChange: (lang: LangCode) => void;
   onRefresh: () => Promise<void>;
   deepLinkTarget?: { type: NotificationRelatedType; id: string; nonce: number } | null;
+  isOnline?: boolean;
+  lastSyncedAt?: string | null;
+  outboxItems?: OutboxItem[];
+  onOpenSync?: () => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'requirements' | 'bids' | 'contracts' | 'tracking' | 'payments' | 'disputes'>('requirements');
@@ -96,6 +111,7 @@ export function BuyerDashboard({
   const [disputeCategory, setDisputeCategory] = useState('quality');
   const [disputeDesc, setDisputeDesc] = useState('');
   const [disputeUploadItems, setDisputeUploadItems] = useState<EvidenceUploadItem[]>([]);
+  const [disputeVoice, setDisputeVoice] = useState<RecordedVoiceNote | null>(null);
   const [queuedDisputes, setQueuedDisputes] = useState<QueuedDispute[]>(() => getQueuedDisputes());
 
   useEffect(() => {
@@ -274,28 +290,71 @@ export function BuyerDashboard({
       return;
     }
 
+    if (disputeVoice?.status === 'uploading') {
+      setError(t('voice.uploading'));
+      return;
+    }
+
     const contractId = disputeContractId || data.buyerContracts[0]?.id;
     const contractCode = data.buyerContracts.find((bc) => bc.id === contractId)?.contractCode;
+    const queueVoice = disputeVoice
+      ? {
+          dataUrl: disputeVoice.dataUrl,
+          fileName: disputeVoice.fileName,
+          durationSec: disputeVoice.durationSec,
+        }
+      : undefined;
+    const apiVoiceFields = disputeVoice
+      ? disputeVoice.stagedVoiceNoteId
+        ? { stagedVoiceNoteId: disputeVoice.stagedVoiceNoteId }
+        : {
+            voiceNoteDataUrl: disputeVoice.dataUrl,
+            voiceNoteFileName: disputeVoice.fileName,
+            voiceNoteDurationSec: disputeVoice.durationSec,
+          }
+      : {};
 
-    // If offline, save dispute + compressed photos locally and auto-send on reconnect
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const saved = enqueueDispute({
-        clientRequestId: `dq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        buyerContractId: contractId,
-        contractCode,
-        category: disputeCategory,
-        description: disputeDesc,
-        evidenceFiles: evState.offlineFiles,
-        createdAt: new Date().toISOString(),
+    const queueAttachments: Array<Omit<OutboxAttachment, 'progress' | 'status'>> = [
+      ...evState.offlineFiles.map((f, idx) => ({
+        id: `photo-${idx}-${Date.now()}`,
+        kind: 'photo' as const,
+        fileName: f.fileName || `evidence-${idx + 1}.jpg`,
+        mimeType: 'image/jpeg',
+        dataUrl: f.dataUrl,
+      })),
+      ...(disputeVoice
+        ? [
+            {
+              id: `audio-${Date.now()}`,
+              kind: 'audio' as const,
+              fileName: disputeVoice.fileName || 'dispute-voice.webm',
+              mimeType: disputeVoice.mimeType || 'audio/webm',
+              dataUrl: disputeVoice.dataUrl,
+              durationSec: disputeVoice.durationSec,
+            },
+          ]
+        : []),
+    ];
+
+    // If offline (or no live session token), save dispute + attachments locally in Dexie outbox (files upload last)
+    if (!isOnline || !token || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      await enqueueOutboxAction({
+        userId: data.user.id,
+        actionType: 'dispute_create',
+        endpoint: '/api/disputes',
+        payload: {
+          buyerContractId: contractId,
+          category: disputeCategory,
+          description: disputeDesc,
+        },
+        attachments: queueAttachments,
+        targetId: contractId,
+        labelKey: 'offline.actionLabels.dispute_create',
       });
-      if (!saved.saved) {
-        setError(saved.error || t('errors.generic'));
-        return;
-      }
-      setQueuedDisputes(getQueuedDisputes());
       setDisputeDesc('');
       setDisputeUploadItems([]);
-      flash(t('evidence.offlineDisputeSaved'));
+      setDisputeVoice(null);
+      flash(t('offline.savedOfflineToast'));
       return;
     }
 
@@ -310,30 +369,36 @@ export function BuyerDashboard({
             category: disputeCategory,
             description: disputeDesc,
             stagedUploadIds: evState.stagedUploadIds,
+            ...apiVoiceFields,
           }),
         },
         token
       );
       setDisputeDesc('');
       setDisputeUploadItems([]);
+      setDisputeVoice(null);
       await onRefresh();
       flash(t('status.open'));
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('errors.generic');
-      if (/failed to fetch|network|offline/i.test(msg)) {
-        enqueueDispute({
-          clientRequestId: `dq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          buyerContractId: contractId,
-          contractCode,
-          category: disputeCategory,
-          description: disputeDesc,
-          evidenceFiles: evState.offlineFiles,
-          createdAt: new Date().toISOString(),
+      if (err instanceof TypeError || /failed to fetch|network|offline/i.test(msg)) {
+        await enqueueOutboxAction({
+          userId: data.user.id,
+          actionType: 'dispute_create',
+          endpoint: '/api/disputes',
+          payload: {
+            buyerContractId: contractId,
+            category: disputeCategory,
+            description: disputeDesc,
+          },
+          attachments: queueAttachments,
+          targetId: contractId,
+          labelKey: 'offline.actionLabels.dispute_create',
         });
-        setQueuedDisputes(getQueuedDisputes());
         setDisputeDesc('');
         setDisputeUploadItems([]);
-        flash(t('evidence.offlineDisputeSaved'));
+        setDisputeVoice(null);
+        flash(t('offline.savedOfflineToast'));
       } else {
         setError(msg);
       }
@@ -379,8 +444,13 @@ export function BuyerDashboard({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#1B241E]">{t('buyer.title')}</h1>
-          <p className="text-sm text-[#536058] mt-1">
-            {buyerOrgLabel} · {t('buyer.subtitle')}
+          <p className="text-sm text-[#536058] mt-1 flex flex-wrap items-center gap-2">
+            <span>{buyerOrgLabel} · {t('buyer.subtitle')}</span>
+            {lastSyncedAt && (
+              <span className="text-xs text-[#1B5E3A] bg-[#EEF5F0] border border-[#D4E6DA] rounded-full px-2 py-0.5">
+                {t('offline.lastUpdated', { time: formatSyncClock(lastSyncedAt) })}
+              </span>
+            )}
           </p>
         </div>
         <button
@@ -471,7 +541,10 @@ export function BuyerDashboard({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#536058] mb-1">{t('common.variety')}</label>
-                  <input type="text" required value={variety} onChange={(e) => setVariety(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[42px]" />
+                  <div className="flex items-start gap-1.5">
+                    <input type="text" required value={variety} onChange={(e) => setVariety(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[42px]" />
+                    <VoiceInputButton lang={lang} mode="text" onResult={(v) => setVariety(v)} />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#536058] mb-1">{t('common.grade')}</label>
@@ -483,7 +556,10 @@ export function BuyerDashboard({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#536058] mb-1">{t('common.quantity')} ({t('common.tonnesFull')})</label>
-                  <input type="number" min="1" step="0.5" required value={quantityTonnes} onChange={(e) => setQuantityTonnes(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[42px]" />
+                  <div className="flex items-start gap-1.5">
+                    <input type="number" min="1" step="0.5" required value={quantityTonnes} onChange={(e) => setQuantityTonnes(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[42px]" />
+                    <VoiceInputButton lang={lang} mode="number" onResult={(v) => setQuantityTonnes(v)} />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#536058] mb-1">{t('buyer.minPartial')}</label>
@@ -491,7 +567,10 @@ export function BuyerDashboard({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#536058] mb-1">{t('buyer.offeredPrice')}</label>
-                  <input type="number" min="100" required value={offeredPrice} onChange={(e) => setOfferedPrice(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[42px]" />
+                  <div className="flex items-start gap-1.5">
+                    <input type="number" min="100" required value={offeredPrice} onChange={(e) => setOfferedPrice(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[42px]" />
+                    <VoiceInputButton lang={lang} mode="number" onResult={(v) => setOfferedPrice(v)} />
+                  </div>
                   <span className="text-[11px] text-[#536058] tabular-nums">
                     ≈ {formatINR(Math.round(Number(offeredPrice || 0) / 10))} {t('common.perQuintal')}
                   </span>
@@ -547,7 +626,10 @@ export function BuyerDashboard({
 
               <div>
                 <label className="block text-xs font-medium text-[#536058] mb-1">{t('common.notes')}</label>
-                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm" />
+                <div className="flex items-start gap-1.5">
+                  <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm" />
+                  <VoiceInputButton lang={lang} mode="text" onResult={(v) => setNotes((prev) => (prev ? `${prev} ${v}` : v))} />
+                </div>
               </div>
               <div className="flex gap-2">
                 <button type="submit" disabled={busy} className="rounded-lg bg-[#1B5E3A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#14482C] cursor-pointer">
@@ -728,12 +810,15 @@ export function BuyerDashboard({
                     negotiation={neg}
                     offers={offers}
                     auditLogs={auditLogs}
+                    voiceNotes={data.voiceNotes || []}
                     mandiPrices={data.mandiPrices}
                     userRole="buyer"
                     token={token}
                     lang={lang}
                     onRefresh={onRefresh}
                     onFlash={flash}
+                    userId={data.user.id}
+                    outboxItems={outboxItems}
                   />
                 </div>
               );
@@ -815,7 +900,12 @@ export function BuyerDashboard({
                     <span><strong>{t('fpo.moisturePct')}:</strong> <span className="font-mono tabular-nums">{shipment.moisturePercent}%</span></span>
                   </div>
                 )}
-                <MilestoneTimeline milestones={ms} lang={lang} />
+                <MilestoneTimeline
+                  milestones={ms}
+                  lang={lang}
+                  voiceNotes={data.voiceNotes || []}
+                  token={token}
+                />
               </div>
             );
           })}
@@ -875,13 +965,13 @@ export function BuyerDashboard({
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2 border-t border-[#E2DFD7] pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#E2DFD7] pt-3">
                   {(!payment || payment.escrowStatus === 'pending') && (
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || !isOnline || !token}
                       onClick={() => handleFundEscrow(bc.id)}
-                      className="rounded-lg bg-[#1B5E3A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#14482C] cursor-pointer"
+                      className="rounded-lg bg-[#1B5E3A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#14482C] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       {t('buyer.fundEscrow')}
                     </button>
@@ -889,12 +979,17 @@ export function BuyerDashboard({
                   {payment?.escrowStatus === 'funded' && (
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || !isOnline || !token}
                       onClick={() => setReleaseTarget(bc.id)}
-                      className="rounded-lg bg-[#1B5E3A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#14482C] cursor-pointer"
+                      className="rounded-lg bg-[#1B5E3A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#14482C] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       {t('buyer.confirmRelease')}
                     </button>
+                  )}
+                  {(!isOnline || !token) && (
+                    <span className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      {t('offline.paymentOnlineOnly')}
+                    </span>
                   )}
                 </div>
               </div>
@@ -956,6 +1051,7 @@ export function BuyerDashboard({
                       <p className="text-xs text-[#536058] truncate">{qd.description}</p>
                       <p className="text-[11px] text-[#9A5B13] font-medium">
                         {t('evidence.waitingToSend')} · {qd.evidenceFiles.length} {t('evidence.title')}
+                        {qd.voiceNote ? ` · 1 ${t('voice.voiceNoteLabel')}` : ''}
                       </p>
                     </div>
                     <button
@@ -996,7 +1092,18 @@ export function BuyerDashboard({
             </div>
             <div>
               <label className="block text-xs text-[#536058] mb-1">{t('common.description')}</label>
-              <textarea required rows={3} value={disputeDesc} onChange={(e) => setDisputeDesc(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm" />
+              <div className="flex items-start gap-1.5">
+                <textarea required rows={3} value={disputeDesc} onChange={(e) => setDisputeDesc(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm" />
+                <VoiceInputButton lang={lang} mode="text" onResult={(v) => setDisputeDesc((prev) => (prev ? `${prev} ${v}` : v))} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs text-[#536058]">{t('voice.voiceNoteLabel')}</label>
+              <VoiceNoteRecorder
+                token={token}
+                value={disputeVoice}
+                onChange={setDisputeVoice}
+              />
             </div>
             <div className="space-y-1">
               <label className="block text-xs text-[#536058]">{t('evidence.title')}</label>
@@ -1008,7 +1115,7 @@ export function BuyerDashboard({
             </div>
             {(() => {
               const evState = computeEvidenceState(disputeUploadItems);
-              const blocked = busy || evState.uploading || evState.hasFailed;
+              const blocked = busy || evState.uploading || evState.hasFailed || disputeVoice?.status === 'uploading';
               return (
                 <button
                   type="submit"
@@ -1043,6 +1150,15 @@ export function BuyerDashboard({
                     <StatusLabel status={d.status} />
                   </div>
                   <p className="text-sm text-[#3F4A43]">{d.description}</p>
+                  <VoiceNoteList
+                    notes={(data.voiceNotes || []).filter(
+                      (v) => v.targetType === 'dispute' && v.targetId === d.id
+                    )}
+                    targetType="dispute"
+                    targetId={d.id}
+                    token={token}
+                    lang={lang}
+                  />
                   <EvidenceGallery
                     disputeId={d.id}
                     initialEvidence={disputeEv}
@@ -1089,19 +1205,87 @@ export function BuyerDashboard({
           changeRequests={data.changeRequests.filter((cr) => cr.contractType === 'buyer' && cr.contractId === viewingContract.id)}
           trustScores={data.trustScores}
           trustScoreEvents={data.trustScoreEvents}
+          voiceNotes={data.voiceNotes || []}
+          token={token}
           lang={lang}
           onLanguageChange={onLanguageChange}
           canAccept={!viewingContract.buyerAcceptedAt}
+          isOnline={isOnline && Boolean(token)}
+          pendingConfirmItem={outboxItems.find(
+            (i) =>
+              i.actionType === 'contract_accept_buyer' &&
+              i.targetId === viewingContract.id &&
+              i.status !== 'synced'
+          )}
           onAcceptWithOtp={async (otp) => {
-            await apiFetch(`/api/buyer-contracts/${viewingContract.id}/accept`, {
-              method: 'POST',
-              body: JSON.stringify({ otp }),
-            }, token);
-            await onRefresh();
-            setViewingContract(null);
-            flash(t('status.accepted'));
+            if (!isOnline || !token) {
+              await enqueueOutboxAction({
+                userId: data.user.id,
+                actionType: 'contract_accept_buyer',
+                endpoint: `/api/buyer-contracts/${viewingContract.id}/accept`,
+                payload: { otp, expectedVersion: viewingContract.version },
+                targetId: viewingContract.id,
+                labelKey: 'offline.actionLabels.contract_accept_buyer',
+                isConfirmationAction: true,
+              });
+              setViewingContract(null);
+              flash(t('offline.pendingConfirmToast'));
+              onOpenSync?.();
+              return;
+            }
+            try {
+              await apiFetch(`/api/buyer-contracts/${viewingContract.id}/accept`, {
+                method: 'POST',
+                body: JSON.stringify({ otp, expectedVersion: viewingContract.version }),
+              }, token);
+              await onRefresh();
+              setViewingContract(null);
+              flash(t('status.accepted'));
+            } catch (err) {
+              if (err instanceof TypeError) {
+                await enqueueOutboxAction({
+                  userId: data.user.id,
+                  actionType: 'contract_accept_buyer',
+                  endpoint: `/api/buyer-contracts/${viewingContract.id}/accept`,
+                  payload: { otp, expectedVersion: viewingContract.version },
+                  targetId: viewingContract.id,
+                  labelKey: 'offline.actionLabels.contract_accept_buyer',
+                  isConfirmationAction: true,
+                });
+                setViewingContract(null);
+                flash(t('offline.pendingConfirmToast'));
+              } else {
+                throw err;
+              }
+            }
           }}
-          onProposeChange={async (fieldName, proposedValue, reason) => {
+          onProposeChange={async (fieldName, proposedValue, reason, voiceNote) => {
+            const voiceAtt: Array<Omit<OutboxAttachment, 'progress' | 'status'>> =
+              voiceNote?.voiceNoteDataUrl
+                ? [
+                    {
+                      id: `vn-${Date.now()}`,
+                      kind: 'audio',
+                      fileName: voiceNote.voiceNoteFileName || 'change-voice.webm',
+                      mimeType: 'audio/webm',
+                      dataUrl: voiceNote.voiceNoteDataUrl,
+                      durationSec: voiceNote.voiceNoteDurationSec,
+                    },
+                  ]
+                : [];
+            if (!isOnline || !token) {
+              await enqueueOutboxAction({
+                userId: data.user.id,
+                actionType: 'contract_change_request',
+                endpoint: '/api/contracts/change-requests',
+                payload: { contractType: 'buyer', contractId: viewingContract.id, fieldName, proposedValue, reason },
+                attachments: voiceAtt,
+                targetId: viewingContract.id,
+                labelKey: 'offline.actionLabels.contract_change_request',
+              });
+              flash(t('offline.savedOfflineToast'));
+              return;
+            }
             await apiFetch('/api/contracts/change-requests', {
               method: 'POST',
               body: JSON.stringify({
@@ -1110,6 +1294,7 @@ export function BuyerDashboard({
                 fieldName,
                 proposedValue,
                 reason,
+                ...(voiceNote || {}),
               }),
             }, token);
             await onRefresh();

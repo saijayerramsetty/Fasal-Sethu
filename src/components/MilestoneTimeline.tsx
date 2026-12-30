@@ -2,15 +2,20 @@ import React from 'react';
 import { Check, Circle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MILESTONE_ORDER, formatDate, getLocalized, localizeGrade } from '../shared/constants.ts';
-import type { LangCode, Milestone } from '../shared/types.ts';
+import type { LangCode, Milestone, VoiceNote } from '../shared/types.ts';
 import { ImageWithFallback } from './StatusText.tsx';
+import { VoiceNoteList } from './VoiceNotePlayer.tsx';
 
 export function MilestoneTimeline({
   milestones,
   lang,
+  voiceNotes = [],
+  token,
 }: {
   milestones: Milestone[];
   lang: LangCode;
+  voiceNotes?: VoiceNote[];
+  token?: string;
 }) {
   const { t } = useTranslation();
   const byStage = new Map<string, Milestone>();
@@ -86,6 +91,17 @@ export function MilestoneTimeline({
                     <p className="text-xs font-medium text-[#1B5E3A]">
                       {t('common.grade')}: {localizeGrade(m.qualityGradeRecorded, lang)}
                     </p>
+                  )}
+                  {token && (
+                    <VoiceNoteList
+                      notes={voiceNotes.filter(
+                        (v) => v.targetType === 'milestone' && v.targetId === m.id
+                      )}
+                      targetType="milestone"
+                      targetId={m.id}
+                      token={token}
+                      lang={lang}
+                    />
                   )}
                 </div>
               </div>

@@ -9,6 +9,11 @@ export interface QueuedNegotiationOffer {
   deliveryDate: string;
   reasonCode: NegotiationReasonCode;
   note: string;
+  voiceNote?: {
+    dataUrl: string;
+    fileName: string;
+    durationSec: number;
+  };
   createdAt: string;
   fromRole: 'buyer' | 'fpo';
 }
@@ -78,6 +83,13 @@ export async function flushNegotiationQueue(
               reasonCode: item.reasonCode,
               note: item.note,
               clientRequestId: item.clientRequestId,
+              ...(item.voiceNote
+                ? {
+                    voiceNoteDataUrl: item.voiceNote.dataUrl,
+                    voiceNoteFileName: item.voiceNote.fileName,
+                    voiceNoteDurationSec: item.voiceNote.durationSec,
+                  }
+                : {}),
             }),
           },
           token

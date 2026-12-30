@@ -5,6 +5,27 @@ import { getSavedLanguage, persistLanguage } from './i18n/index.ts';
 import { apiFetch } from './lib/api.ts';
 import { flushNegotiationQueue } from './lib/negotiationQueue.ts';
 import { flushDisputeQueue } from './lib/disputeQueue.ts';
+import { flushVoiceNoteQueue } from './lib/voiceQueue.ts';
+import {
+  cacheWorkspaceForUser,
+  clearUserLocalData,
+  countUnsentOutbox,
+  getActiveCachedProfile,
+  getCachedWorkspace,
+  getMeta,
+  runDataRetention,
+  type OutboxItem,
+} from './lib/offlineDb.ts';
+import {
+  clearSyncAuthExpired,
+  flushOutbox,
+  getOutboxItemsForUser,
+  hasSyncAuthExpired,
+  isSyncRunning,
+  removeOutboxItem,
+  retryAllFailedOutbox,
+  retryOutboxItem,
+} from './lib/syncEngine.ts';
 import { getLocalized } from './shared/constants.ts';
 import type {
   AppNotification,
@@ -14,6 +35,10 @@ import type {
   WorkspacePayload,
 } from './shared/types.ts';
 import { LanguageToggle } from './components/LanguageToggle.tsx';
+import { PWAInstallButton } from './components/PWAInstallButton.tsx';
+import { OfflineBanner } from './components/OfflineBanner.tsx';
+import { SyncScreen } from './components/SyncScreen.tsx';
+import { LogoutConfirmModal } from './components/LogoutConfirmModal.tsx';
 import { NotificationDrawer } from './components/NotificationDrawer.tsx';
 import { NotificationDetailModal } from './components/NotificationDetailModal.tsx';
 import { NotificationToast } from './components/NotificationToast.tsx';
@@ -48,6 +73,68 @@ export default function App() {
   } | null>(null);
   const [deepLinkTarget, setDeepLinkTarget] = useState<DeepLinkTarget | null>(null);
 
+  // Offline-first PWA & outbox state
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [lastSuccessfulSyncAt, setLastSuccessfulSyncAt] = useState<string | null>(null);
+  const [outboxItems, setOutboxItems] = useState<OutboxItem[]>([]);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [authExpired, setAuthExpired] = useState(false);
+  const [offlineResumeProfile, setOfflineResumeProfile] = useState<PublicUser | null>(null);
+  const [offlineReadOnly, setOfflineReadOnly] = useState(false);
+  const [logoutModalCount, setLogoutModalCount] = useState<number | null>(null);
+
+  // Refresh outbox list & sync metadata whenever Dexie changes
+  const refreshOutboxState = useCallback(async (uid?: string) => {
+    const activeUid = uid || workspace?.user.id || offlineResumeProfile?.id;
+    if (activeUid) {
+      const items = await getOutboxItemsForUser(activeUid);
+      setOutboxItems(items);
+    } else {
+      setOutboxItems([]);
+    }
+    setIsSyncing(isSyncRunning());
+    setAuthExpired(hasSyncAuthExpired());
+    const lastOk = await getMeta('lastSuccessfulSyncAt');
+    if (lastOk) setLastSuccessfulSyncAt(lastOk);
+  }, [workspace?.user.id, offlineResumeProfile?.id]);
+
+  // Initial data retention + cached profile discovery (for offline reopen without storing tokens)
+  useEffect(() => {
+    void (async () => {
+      await runDataRetention();
+      const cachedProf = await getActiveCachedProfile();
+      if (cachedProf) {
+        setOfflineResumeProfile(cachedProf.profile);
+        setLastSyncedAt(cachedProf.lastSyncedAt);
+      }
+      const lastOk = await getMeta('lastSuccessfulSyncAt');
+      if (lastOk) setLastSuccessfulSyncAt(lastOk);
+    })();
+  }, []);
+
+  // Track online/offline status + custom sync change events
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    const onSyncChange = () => void refreshOutboxState();
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('fasal-setu-sync-change', onSyncChange);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('fasal-setu-sync-change', onSyncChange);
+    };
+  }, [refreshOutboxState]);
+
+  useEffect(() => {
+    void refreshOutboxState();
+  }, [workspace?.user.id, refreshOutboxState]);
+
   // Sync <html lang={lang}> for Indic script rendering and native date pickers
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -68,37 +155,75 @@ export default function App() {
     void loadSummary();
   }, [loadSummary]);
 
-  const loadWorkspace = useCallback(async (authToken: string, silent = false) => {
+  const loadWorkspace = useCallback(async (authToken: string, silent = false, userIdHint?: string) => {
     if (!silent) setLoadingWorkspace(true);
+    // Local-first hydration: show cached snapshot immediately before network finishes
+    if (!silent && userIdHint) {
+      const cached = await getCachedWorkspace(userIdHint);
+      if (cached) {
+        setWorkspace(cached.workspace);
+        setLastSyncedAt(cached.lastSyncedAt);
+        setView('dashboard');
+      }
+    }
     try {
       const data = await apiFetch<WorkspacePayload>('/api/workspace', {}, authToken);
       setWorkspace(data);
+      setOfflineReadOnly(false);
+      setOfflineResumeProfile(data.user);
+      const syncedAt = await cacheWorkspaceForUser(data);
+      setLastSyncedAt(syncedAt);
+      setLastSuccessfulSyncAt(syncedAt);
       if (!silent) setView('dashboard');
     } catch {
       if (!silent) {
-        setToken(null);
-        setWorkspace(null);
-        setView('auth');
+        // If offline and cached workspace exists, stay in offline mode instead of losing access
+        const cached = await getCachedWorkspace(userIdHint);
+        if (cached) {
+          setWorkspace(cached.workspace);
+          setLastSyncedAt(cached.lastSyncedAt);
+          setOfflineReadOnly(true);
+          setView('dashboard');
+        } else {
+          setToken(null);
+          setWorkspace(null);
+          setView('auth');
+        }
       }
     } finally {
       if (!silent) setLoadingWorkspace(false);
     }
   }, []);
 
-  // Real-time SSE updates (Bearer header auth) + 15s polling fallback + offline queue auto-flush
+  // Real-time SSE updates (Bearer header auth) + 45s outbox auto-sync + 15s polling fallback
   useEffect(() => {
     if (!token) return;
     let active = true;
     const controller = new AbortController();
+    const uid = workspace?.user.id;
 
     const silentRefresh = () => {
-      if (active) void loadWorkspace(token, true);
+      if (active) void loadWorkspace(token, true, uid);
     };
 
-    const flushAndRefresh = () => {
+    const flushAndRefresh = (force = false) => {
       if (!active) return;
+      if (uid) {
+        void flushOutbox(token, uid, {
+          force,
+          onAfterSync: () => {
+            silentRefresh();
+            void refreshOutboxState(uid);
+          },
+        }).then(() => {
+          void refreshOutboxState(uid);
+        });
+      }
       void flushNegotiationQueue(token, silentRefresh);
       void flushDisputeQueue(token, () => {
+        silentRefresh();
+      });
+      void flushVoiceNoteQueue(token, () => {
         silentRefresh();
       });
     };
@@ -149,7 +274,8 @@ export default function App() {
                 silentRefresh();
               } else if (
                 eventName === 'negotiation:updated' ||
-                eventName === 'dispute:updated'
+                eventName === 'dispute:updated' ||
+                eventName === 'voice_note:updated'
               ) {
                 silentRefresh();
               }
@@ -168,22 +294,26 @@ export default function App() {
     };
     void startSse();
 
-    // 15s polling fallback ensures consistency even if proxy closes SSE stream
+    // 45s outbox sync interval (meets 30-60s spec) + 15s SSE-fallback refresh when online
     const pollTimer = window.setInterval(() => {
-      silentRefresh();
-      flushAndRefresh();
+      if (navigator.onLine) silentRefresh();
     }, 15_000);
+    const outboxTimer = window.setInterval(() => {
+      if (navigator.onLine) flushAndRefresh(false);
+    }, 45_000);
 
-    window.addEventListener('online', flushAndRefresh);
-    flushAndRefresh();
+    const onOnlineFlush = () => flushAndRefresh(true);
+    window.addEventListener('online', onOnlineFlush);
+    flushAndRefresh(false);
 
     return () => {
       active = false;
       controller.abort();
       window.clearInterval(pollTimer);
-      window.removeEventListener('online', flushAndRefresh);
+      window.clearInterval(outboxTimer);
+      window.removeEventListener('online', onOnlineFlush);
     };
-  }, [token, loadWorkspace]);
+  }, [token, workspace?.user.id, loadWorkspace, refreshOutboxState]);
 
   async function handleLanguageChange(nextLang: LangCode) {
     setLang(nextLang);
@@ -206,13 +336,53 @@ export default function App() {
   }
 
   async function handleAuthenticated(newToken: string, user: PublicUser) {
+    clearSyncAuthExpired();
+    setAuthExpired(false);
+    setOfflineReadOnly(false);
     setToken(newToken);
+    setOfflineResumeProfile(user);
     if (user.preferredLanguage && user.preferredLanguage !== lang) {
       setLang(user.preferredLanguage);
       persistLanguage(user.preferredLanguage);
       await i18n.changeLanguage(user.preferredLanguage);
     }
-    await loadWorkspace(newToken);
+    await loadWorkspace(newToken, false, user.id);
+    void flushOutbox(newToken, user.id, {
+      force: true,
+      onAfterSync: () => {
+        void loadWorkspace(newToken, true, user.id);
+        void refreshOutboxState(user.id);
+      },
+    });
+  }
+
+  async function handleResumeOffline() {
+    const cached = await getCachedWorkspace(offlineResumeProfile?.id);
+    if (!cached) {
+      setView('auth');
+      return;
+    }
+    setWorkspace(cached.workspace);
+    setLastSyncedAt(cached.lastSyncedAt);
+    setOfflineReadOnly(true);
+    setToken(null);
+    setView('dashboard');
+    await refreshOutboxState(cached.userId);
+  }
+
+  async function handleManualSyncNow() {
+    if (!token || !workspace?.user.id) {
+      if (offlineReadOnly) setView('auth');
+      return;
+    }
+    await flushOutbox(token, workspace.user.id, {
+      force: true,
+      onAfterSync: () => {
+        void loadWorkspace(token, true, workspace.user.id);
+        void refreshOutboxState(workspace.user.id);
+      },
+    });
+    await refreshOutboxState(workspace.user.id);
   }
 
   async function handleDemoLogin(userId: string) {
@@ -227,15 +397,34 @@ export default function App() {
     }
   }
 
-  function handleSignOut() {
+  async function finalizeSignOut(keepUnsentQueue: boolean) {
+    const uid = workspace?.user.id || offlineResumeProfile?.id;
+    await clearUserLocalData(uid, { keepUnsentQueue });
+    setLogoutModalCount(null);
     setToken(null);
     setWorkspace(null);
+    setOfflineReadOnly(false);
+    if (!keepUnsentQueue) {
+      setOfflineResumeProfile(null);
+      setOutboxItems([]);
+      setLastSyncedAt(null);
+    }
     setNotifOpen(false);
     setToastNotif(null);
     setDetailNotif(null);
     setDeepLinkTarget(null);
     setView('landing');
     void loadSummary();
+  }
+
+  async function handleSignOut() {
+    const uid = workspace?.user.id;
+    const unsent = uid ? await countUnsentOutbox(uid) : 0;
+    if (unsent > 0) {
+      setLogoutModalCount(unsent);
+      return;
+    }
+    await finalizeSignOut(false);
   }
 
   async function handleMarkAllRead() {
@@ -267,27 +456,62 @@ export default function App() {
     setDeepLinkTarget({ type, id, nonce: Date.now() });
   }
 
+  const waitingCount = outboxItems.filter(
+    (i) => i.status === 'pending' || i.status === 'sending' || i.status === 'pending_confirmation'
+  ).length;
+  const failedCount = outboxItems.filter((i) => i.status === 'failed').length;
+  const rejectedCount = outboxItems.filter((i) => i.status === 'rejected').length;
+
   if (view === 'landing') {
     return (
-      <LandingPage
-        summary={summary}
-        lang={lang}
-        onLanguageChange={handleLanguageChange}
-        onOpenAuth={() => setView('auth')}
-        onDemoLogin={handleDemoLogin}
-      />
+      <>
+        {!isOnline && (
+          <OfflineBanner
+            isOnline={isOnline}
+            waitingCount={waitingCount}
+            failedCount={failedCount}
+            rejectedCount={rejectedCount}
+            isSyncing={isSyncing}
+            authExpired={authExpired}
+            lastSyncedAt={lastSyncedAt}
+            onOpenSync={offlineResumeProfile ? () => setSyncOpen(true) : undefined}
+          />
+        )}
+        <LandingPage
+          summary={summary}
+          lang={lang}
+          onLanguageChange={handleLanguageChange}
+          onOpenAuth={() => setView('auth')}
+          onDemoLogin={handleDemoLogin}
+          offlineResumeProfile={offlineResumeProfile}
+          onResumeOffline={() => void handleResumeOffline()}
+        />
+      </>
     );
   }
 
   if (view === 'auth') {
     return (
-      <AuthPage
-        summary={summary}
-        lang={lang}
-        onLanguageChange={handleLanguageChange}
-        onBack={() => setView('landing')}
-        onAuthenticated={handleAuthenticated}
-      />
+      <>
+        {(!isOnline || authExpired) && (
+          <OfflineBanner
+            isOnline={isOnline}
+            waitingCount={waitingCount}
+            failedCount={failedCount}
+            rejectedCount={rejectedCount}
+            isSyncing={isSyncing}
+            authExpired={authExpired}
+            lastSyncedAt={lastSyncedAt}
+          />
+        )}
+        <AuthPage
+          summary={summary}
+          lang={lang}
+          onLanguageChange={handleLanguageChange}
+          onBack={() => setView('landing')}
+          onAuthenticated={handleAuthenticated}
+        />
+      </>
     );
   }
 
@@ -350,6 +574,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
             <LanguageToggle currentLang={lang} onChange={handleLanguageChange} />
 
             <button
@@ -368,7 +593,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={() => void handleSignOut()}
               aria-label={t('nav.signOut')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs font-medium text-[#536058] hover:text-[#1B241E] hover:bg-[#F7F6F2] min-h-[38px] whitespace-nowrap cursor-pointer"
             >
@@ -379,43 +604,69 @@ export default function App() {
         </div>
       </header>
 
+      <OfflineBanner
+        isOnline={isOnline}
+        waitingCount={waitingCount}
+        failedCount={failedCount}
+        rejectedCount={rejectedCount}
+        isSyncing={isSyncing}
+        authExpired={authExpired || (offlineReadOnly && isOnline)}
+        offlineReadOnly={offlineReadOnly}
+        lastSyncedAt={lastSyncedAt}
+        onSyncNow={() => void handleManualSyncNow()}
+        onOpenSync={() => setSyncOpen(true)}
+        onRelogin={() => setView('auth')}
+      />
+
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {loadingWorkspace && !workspace ? (
           <div className="py-16 text-center text-sm text-[#536058]">{t('auth.loading')}</div>
-        ) : workspace && token ? (
+        ) : workspace ? (
           workspace.user.role === 'buyer' ? (
             <BuyerDashboard
               data={workspace}
-              token={token}
+              token={token || ''}
               lang={lang}
               onLanguageChange={handleLanguageChange}
-              onRefresh={() => loadWorkspace(token, true)}
+              onRefresh={() => (token ? loadWorkspace(token, true, workspace.user.id) : Promise.resolve())}
               deepLinkTarget={deepLinkTarget}
+              isOnline={isOnline}
+              lastSyncedAt={lastSyncedAt}
+              outboxItems={outboxItems}
+              onOpenSync={() => setSyncOpen(true)}
             />
           ) : workspace.user.role === 'fpo' ? (
             <FpoDashboard
               data={workspace}
-              token={token}
+              token={token || ''}
               lang={lang}
               onLanguageChange={handleLanguageChange}
-              onRefresh={() => loadWorkspace(token, true)}
+              onRefresh={() => (token ? loadWorkspace(token, true, workspace.user.id) : Promise.resolve())}
               deepLinkTarget={deepLinkTarget}
+              isOnline={isOnline}
+              lastSyncedAt={lastSyncedAt}
+              outboxItems={outboxItems}
+              onOpenSync={() => setSyncOpen(true)}
             />
           ) : workspace.user.role === 'farmer' ? (
             <FarmerDashboard
               data={workspace}
-              token={token}
+              token={token || ''}
               lang={lang}
               onLanguageChange={handleLanguageChange}
-              onRefresh={() => loadWorkspace(token, true)}
+              onRefresh={() => (token ? loadWorkspace(token, true, workspace.user.id) : Promise.resolve())}
               deepLinkTarget={deepLinkTarget}
+              isOnline={isOnline}
+              lastSyncedAt={lastSyncedAt}
+              outboxItems={outboxItems}
+              onOpenSync={() => setSyncOpen(true)}
             />
           ) : (
             <AdminDashboard
               data={workspace}
-              token={token}
+              token={token || ''}
               lang={lang}
-              onRefresh={() => loadWorkspace(token, true)}
+              onRefresh={() => (token ? loadWorkspace(token, true, workspace.user.id) : Promise.resolve())}
             />
           )
         ) : null}
@@ -448,6 +699,37 @@ export default function App() {
           onOpenRelated={handleOpenRelated}
         />
       )}
+
+      <SyncScreen
+        open={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        items={outboxItems}
+        isOnline={isOnline}
+        isSyncing={isSyncing}
+        authExpired={authExpired || (offlineReadOnly && isOnline)}
+        lastSuccessfulSyncAt={lastSuccessfulSyncAt}
+        onSyncNow={() => void handleManualSyncNow()}
+        onRetryItem={(id) => {
+          void retryOutboxItem(id).then(() => handleManualSyncNow());
+        }}
+        onRetryAllFailed={() => {
+          if (workspace?.user.id) {
+            void retryAllFailedOutbox(workspace.user.id).then(() => handleManualSyncNow());
+          }
+        }}
+        onDiscardItem={(id) => {
+          void removeOutboxItem(id);
+        }}
+        onRelogin={() => setView('auth')}
+      />
+
+      <LogoutConfirmModal
+        open={logoutModalCount !== null}
+        unsentCount={logoutModalCount || 0}
+        onCancel={() => setLogoutModalCount(null)}
+        onLogoutKeepQueue={() => void finalizeSignOut(true)}
+        onLogoutClearAll={() => void finalizeSignOut(false)}
+      />
     </div>
   );
 }

@@ -28,6 +28,13 @@ import { TrustScoreBadge } from '../components/TrustScoreBadge.tsx';
 import { MandiPriceCard } from '../components/MandiPriceCard.tsx';
 import { NegotiationPanel } from '../components/NegotiationPanel.tsx';
 import { EvidenceGallery } from '../components/EvidenceGallery.tsx';
+import { VoiceNoteRecorder, type RecordedVoiceNote } from '../components/VoiceNoteRecorder.tsx';
+import { VoiceNoteList } from '../components/VoiceNotePlayer.tsx';
+import { VoiceInputButton } from '../components/VoiceInputButton.tsx';
+import { enqueueVoiceNote } from '../lib/voiceQueue.ts';
+import { formatSyncClock } from '../components/OfflineBanner.tsx';
+import type { OutboxAttachment, OutboxItem } from '../lib/offlineDb.ts';
+import { enqueueOutboxAction } from '../lib/syncEngine.ts';
 
 export function FpoDashboard({
   data,
@@ -36,6 +43,10 @@ export function FpoDashboard({
   onLanguageChange,
   onRefresh,
   deepLinkTarget,
+  isOnline = true,
+  lastSyncedAt,
+  outboxItems = [],
+  onOpenSync,
 }: {
   data: WorkspacePayload;
   token: string;
@@ -43,6 +54,10 @@ export function FpoDashboard({
   onLanguageChange: (lang: LangCode) => void;
   onRefresh: () => Promise<void>;
   deepLinkTarget?: { type: NotificationRelatedType; id: string; nonce: number } | null;
+  isOnline?: boolean;
+  lastSyncedAt?: string | null;
+  outboxItems?: OutboxItem[];
+  onOpenSync?: () => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'demands' | 'bids' | 'farmers' | 'rollup' | 'contracts' | 'logistics' | 'payments' | 'disputes'>('demands');
@@ -98,6 +113,9 @@ export function FpoDashboard({
   const [msNotes, setMsNotes] = useState('');
   const [msGrade, setMsGrade] = useState('Grade A');
   const [msPhoto, setMsPhoto] = useState<string | undefined>();
+  const [msVoice, setMsVoice] = useState<RecordedVoiceNote | null>(null);
+  const [disputeReplyVoice, setDisputeReplyVoice] = useState<Record<string, RecordedVoiceNote | null>>({});
+  const [disputeReplyBusy, setDisputeReplyBusy] = useState<string | null>(null);
 
   const [vehicleNo, setVehicleNo] = useState('TS-05-UB-4821');
   const [driverName, setDriverName] = useState('K. Ravi Kumar');
@@ -407,7 +425,53 @@ export function FpoDashboard({
     e.preventDefault();
     const targetId = activeBcId || data.buyerContracts[0]?.id;
     if (!targetId) return;
+    if (msVoice?.status === 'uploading') return;
     setError('');
+    const voiceApiFields = msVoice
+      ? msVoice.stagedVoiceNoteId
+        ? { stagedVoiceNoteId: msVoice.stagedVoiceNoteId }
+        : {
+            voiceNoteDataUrl: msVoice.dataUrl,
+            voiceNoteFileName: msVoice.fileName,
+            voiceNoteDurationSec: msVoice.durationSec,
+          }
+      : {};
+    const voiceAttachments: Array<Omit<OutboxAttachment, 'progress' | 'status'>> = msVoice
+      ? [
+          {
+            id: `audio-${Date.now()}`,
+            kind: 'audio',
+            fileName: msVoice.fileName || 'milestone-voice.webm',
+            mimeType: msVoice.mimeType || 'audio/webm',
+            dataUrl: msVoice.dataUrl,
+            durationSec: msVoice.durationSec,
+          },
+        ]
+      : [];
+
+    if (!isOnline || !token || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      await enqueueOutboxAction({
+        userId: data.user.id,
+        actionType: 'milestone_update',
+        endpoint: '/api/milestones',
+        payload: {
+          buyerContractId: targetId,
+          stage: msStage,
+          notes: msNotes,
+          qualityGradeRecorded: msStage === 'grading' ? msGrade : undefined,
+          photoDataUrl: msPhoto,
+        },
+        attachments: voiceAttachments,
+        targetId,
+        labelKey: 'offline.actionLabels.milestone_update',
+      });
+      setMsNotes('');
+      setMsPhoto(undefined);
+      setMsVoice(null);
+      flash(t('offline.savedOfflineToast'));
+      return;
+    }
+
     setBusy(true);
     try {
       await apiFetch(
@@ -420,18 +484,105 @@ export function FpoDashboard({
             notes: msNotes,
             qualityGradeRecorded: msStage === 'grading' ? msGrade : undefined,
             photoDataUrl: msPhoto,
+            ...voiceApiFields,
           }),
         },
         token
       );
       setMsNotes('');
       setMsPhoto(undefined);
+      setMsVoice(null);
       await onRefresh();
       flash(t('fpo.recordMilestone'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      if (err instanceof TypeError) {
+        await enqueueOutboxAction({
+          userId: data.user.id,
+          actionType: 'milestone_update',
+          endpoint: '/api/milestones',
+          payload: {
+            buyerContractId: targetId,
+            stage: msStage,
+            notes: msNotes,
+            qualityGradeRecorded: msStage === 'grading' ? msGrade : undefined,
+            photoDataUrl: msPhoto,
+          },
+          attachments: voiceAttachments,
+          targetId,
+          labelKey: 'offline.actionLabels.milestone_update',
+        });
+        setMsNotes('');
+        setMsPhoto(undefined);
+        setMsVoice(null);
+        flash(t('offline.savedOfflineToast'));
+      } else {
+        setError(err instanceof Error ? err.message : t('errors.generic'));
+      }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleSendDisputeVoiceNote(disputeId: string) {
+    const note = disputeReplyVoice[disputeId];
+    if (!note || note.status === 'uploading') return;
+    const clientRequestId = `vn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      await enqueueVoiceNote({
+        clientRequestId,
+        targetType: 'dispute',
+        targetId: disputeId,
+        dataUrl: note.dataUrl,
+        fileName: note.fileName,
+        mimeType: note.mimeType,
+        durationSec: note.durationSec,
+        createdAt: new Date().toISOString(),
+      });
+      setDisputeReplyVoice((prev) => ({ ...prev, [disputeId]: null }));
+      flash(t('voice.waitingToSend'));
+      return;
+    }
+    setDisputeReplyBusy(disputeId);
+    try {
+      await apiFetch(
+        '/api/voice-notes',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            targetType: 'dispute',
+            targetId: disputeId,
+            stagedVoiceNoteId: note.stagedVoiceNoteId,
+            dataUrl: note.stagedVoiceNoteId ? undefined : note.dataUrl,
+            fileName: note.fileName,
+            durationSec: note.durationSec,
+            clientRequestId,
+          }),
+        },
+        token
+      );
+      setDisputeReplyVoice((prev) => ({ ...prev, [disputeId]: null }));
+      await onRefresh();
+      flash(t('voice.voiceNoteLabel'));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/failed to fetch|network|offline/i.test(msg)) {
+        await enqueueVoiceNote({
+          clientRequestId,
+          targetType: 'dispute',
+          targetId: disputeId,
+          dataUrl: note.dataUrl,
+          fileName: note.fileName,
+          mimeType: note.mimeType,
+          durationSec: note.durationSec,
+          createdAt: new Date().toISOString(),
+        });
+        setDisputeReplyVoice((prev) => ({ ...prev, [disputeId]: null }));
+        flash(t('voice.waitingToSend'));
+      } else {
+        setError(msg || t('errors.generic'));
+      }
+    } finally {
+      setDisputeReplyBusy(null);
     }
   }
 
@@ -551,8 +702,13 @@ export function FpoDashboard({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#1B241E]">{t('fpo.title')}</h1>
-        <p className="text-sm text-[#536058] mt-1">
-          {myFpoName} · {t('fpo.subtitle')}
+        <p className="text-sm text-[#536058] mt-1 flex flex-wrap items-center gap-2">
+          <span>{myFpoName} · {t('fpo.subtitle')}</span>
+          {lastSyncedAt && (
+            <span className="text-xs text-[#1B5E3A] bg-[#EEF5F0] border border-[#D4E6DA] rounded-full px-2 py-0.5">
+              {t('offline.lastUpdated', { time: formatSyncClock(lastSyncedAt) })}
+            </span>
+          )}
         </p>
       </div>
 
@@ -900,7 +1056,16 @@ export function FpoDashboard({
                     return (
                       <tr key={s.id}>
                         <td className="py-2.5 pr-3 font-medium">
-                          {farmer ? getLocalized(farmer, 'name', lang) : '—'}
+                          <div>{farmer ? getLocalized(farmer, 'name', lang) : '—'}</div>
+                          <VoiceNoteList
+                            notes={(data.voiceNotes || []).filter(
+                              (v) => v.targetType === 'supply_entry' && v.targetId === s.id
+                            )}
+                            targetType="supply_entry"
+                            targetId={s.id}
+                            token={token}
+                            lang={lang}
+                          />
                         </td>
                         <td className="py-2.5 pr-3 text-right font-mono tabular-nums">{s.requestedTonnes} {t('common.tonnes')}</td>
                         <td className="py-2.5 pr-3 text-right font-mono tabular-nums font-semibold text-[#1B5E3A]">{s.declaredTonnes} {t('common.tonnes')}</td>
@@ -1087,12 +1252,15 @@ export function FpoDashboard({
                     negotiation={neg}
                     offers={offers}
                     auditLogs={auditLogs}
+                    voiceNotes={data.voiceNotes || []}
                     mandiPrices={data.mandiPrices}
                     userRole="fpo"
                     token={token}
                     lang={lang}
                     onRefresh={onRefresh}
                     onFlash={flash}
+                    userId={data.user.id}
+                    outboxItems={outboxItems}
                   />
                 </div>
               );
@@ -1223,9 +1391,16 @@ export function FpoDashboard({
                   <option value="Export Grade">{localizeGrade('Export Grade', lang)}</option>
                 </select>
               </div>
-              <textarea rows={2} placeholder={t('common.notes')} value={msNotes} onChange={(e) => setMsNotes(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm" />
+              <div className="flex items-start gap-1.5">
+                <textarea rows={2} placeholder={t('common.notes')} value={msNotes} onChange={(e) => setMsNotes(e.target.value)} className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm" />
+                <VoiceInputButton lang={lang} mode="text" onResult={(v) => setMsNotes((prev) => (prev ? `${prev} ${v}` : v))} />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs text-[#536058]">{t('voice.voiceNoteLabel')}</label>
+                <VoiceNoteRecorder token={token} value={msVoice} onChange={setMsVoice} compact />
+              </div>
               <PhotoUploader value={msPhoto} onChange={setMsPhoto} />
-              <button type="submit" disabled={busy} className="rounded-lg bg-[#1B5E3A] px-5 py-2.5 text-sm font-medium text-white cursor-pointer">
+              <button type="submit" disabled={busy || msVoice?.status === 'uploading'} className="rounded-lg bg-[#1B5E3A] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 cursor-pointer">
                 {t('common.save')}
               </button>
             </form>
@@ -1253,6 +1428,8 @@ export function FpoDashboard({
             <MilestoneTimeline
               milestones={data.milestones.filter((m) => m.buyerContractId === (activeBcId || data.buyerContracts[0]?.id))}
               lang={lang}
+              voiceNotes={data.voiceNotes || []}
+              token={token}
             />
           </div>
         </div>
@@ -1341,6 +1518,38 @@ export function FpoDashboard({
                     <StatusLabel status={d.status} />
                   </div>
                   <p className="text-sm text-[#3F4A43]">{d.description}</p>
+                  <VoiceNoteList
+                    notes={(data.voiceNotes || []).filter(
+                      (v) => v.targetType === 'dispute' && v.targetId === d.id
+                    )}
+                    targetType="dispute"
+                    targetId={d.id}
+                    token={token}
+                    lang={lang}
+                  />
+                  <div className="space-y-2 rounded-lg border border-[#E2DFD7] bg-[#FBFAF7] p-2.5">
+                    <VoiceNoteRecorder
+                      token={token}
+                      compact
+                      value={disputeReplyVoice[d.id] || null}
+                      onChange={(note) =>
+                        setDisputeReplyVoice((prev) => ({ ...prev, [d.id]: note }))
+                      }
+                    />
+                    {disputeReplyVoice[d.id] && (
+                      <button
+                        type="button"
+                        disabled={
+                          disputeReplyBusy === d.id ||
+                          disputeReplyVoice[d.id]?.status === 'uploading'
+                        }
+                        onClick={() => void handleSendDisputeVoiceNote(d.id)}
+                        className="rounded-lg bg-[#1B5E3A] px-3.5 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        {disputeReplyBusy === d.id ? t('voice.uploading') : t('voice.sendVoiceNote')}
+                      </button>
+                    )}
+                  </div>
                   <EvidenceGallery
                     disputeId={d.id}
                     initialEvidence={disputeEv}
@@ -1461,16 +1670,58 @@ export function FpoDashboard({
           changeRequests={data.changeRequests.filter((cr) => cr.contractType === 'buyer' && cr.contractId === viewingBuyerContract.id)}
           trustScores={data.trustScores}
           trustScoreEvents={data.trustScoreEvents}
+          voiceNotes={data.voiceNotes || []}
+          token={token}
           lang={lang}
           onLanguageChange={onLanguageChange}
           canAccept={!viewingBuyerContract.fpoAcceptedAt}
+          isOnline={isOnline && Boolean(token)}
+          pendingConfirmItem={outboxItems.find(
+            (i) =>
+              i.actionType === 'contract_accept_buyer' &&
+              i.targetId === viewingBuyerContract.id &&
+              i.status !== 'synced'
+          )}
           onAcceptWithOtp={async (otp) => {
-            await apiFetch(`/api/buyer-contracts/${viewingBuyerContract.id}/accept`, {
-              method: 'POST',
-              body: JSON.stringify({ otp }),
-            }, token);
-            await onRefresh();
-            setViewingBuyerContract(null);
+            if (!isOnline || !token) {
+              await enqueueOutboxAction({
+                userId: data.user.id,
+                actionType: 'contract_accept_buyer',
+                endpoint: `/api/buyer-contracts/${viewingBuyerContract.id}/accept`,
+                payload: { otp, expectedVersion: viewingBuyerContract.version },
+                targetId: viewingBuyerContract.id,
+                labelKey: 'offline.actionLabels.contract_accept_buyer',
+                isConfirmationAction: true,
+              });
+              setViewingBuyerContract(null);
+              flash(t('offline.pendingConfirmToast'));
+              onOpenSync?.();
+              return;
+            }
+            try {
+              await apiFetch(`/api/buyer-contracts/${viewingBuyerContract.id}/accept`, {
+                method: 'POST',
+                body: JSON.stringify({ otp, expectedVersion: viewingBuyerContract.version }),
+              }, token);
+              await onRefresh();
+              setViewingBuyerContract(null);
+            } catch (err) {
+              if (err instanceof TypeError) {
+                await enqueueOutboxAction({
+                  userId: data.user.id,
+                  actionType: 'contract_accept_buyer',
+                  endpoint: `/api/buyer-contracts/${viewingBuyerContract.id}/accept`,
+                  payload: { otp, expectedVersion: viewingBuyerContract.version },
+                  targetId: viewingBuyerContract.id,
+                  labelKey: 'offline.actionLabels.contract_accept_buyer',
+                  isConfirmationAction: true,
+                });
+                setViewingBuyerContract(null);
+                flash(t('offline.pendingConfirmToast'));
+              } else {
+                throw err;
+              }
+            }
           }}
         />
       )}
@@ -1488,6 +1739,8 @@ export function FpoDashboard({
           changeRequests={data.changeRequests.filter((cr) => cr.contractType === 'farmer' && cr.contractId === viewingFarmerContract.id)}
           trustScores={data.trustScores}
           trustScoreEvents={data.trustScoreEvents}
+          voiceNotes={data.voiceNotes || []}
+          token={token}
           lang={lang}
           onLanguageChange={onLanguageChange}
           onRespondChange={async (id, decision) => {

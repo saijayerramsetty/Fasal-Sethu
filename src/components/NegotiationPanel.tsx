@@ -31,6 +31,7 @@ import type {
   NegotiationAuditEntry,
   NegotiationOffer,
   NegotiationReasonCode,
+  VoiceNote,
 } from '../shared/types.ts';
 import {
   enqueueNegotiationOffer,
@@ -38,6 +39,12 @@ import {
   type QueuedNegotiationOffer,
 } from '../lib/negotiationQueue.ts';
 import { StatusLabel } from './StatusText.tsx';
+import { VoiceNoteRecorder, type RecordedVoiceNote } from './VoiceNoteRecorder.tsx';
+import { VoiceNoteList } from './VoiceNotePlayer.tsx';
+import { VoiceInputButton } from './VoiceInputButton.tsx';
+import { SyncBadge } from './SyncBadge.tsx';
+import type { OutboxItem } from '../lib/offlineDb.ts';
+import { enqueueOutboxAction } from '../lib/syncEngine.ts';
 
 const REASON_OPTIONS: NegotiationReasonCode[] = [
   'market_lower',
@@ -64,12 +71,15 @@ export function NegotiationPanel({
   negotiation,
   offers,
   auditLogs = [],
+  voiceNotes = [],
   mandiPrices,
   userRole,
   token,
   lang,
   onRefresh,
   onFlash,
+  userId,
+  outboxItems = [],
 }: {
   bid: Bid;
   demand?: Demand;
@@ -79,12 +89,15 @@ export function NegotiationPanel({
   negotiation?: Negotiation;
   offers: NegotiationOffer[];
   auditLogs?: NegotiationAuditEntry[];
+  voiceNotes?: VoiceNote[];
   mandiPrices: MandiPriceRecord[];
   userRole: 'buyer' | 'fpo' | 'admin';
   token: string;
   lang: LangCode;
   onRefresh: () => Promise<void>;
   onFlash?: (msg: string) => void;
+  userId?: string;
+  outboxItems?: OutboxItem[];
 }) {
   const { t } = useTranslation();
   const sortedOffers = useMemo(
@@ -111,6 +124,7 @@ export function NegotiationPanel({
     userRole === 'buyer' ? 'market_lower' : 'farmer_price'
   );
   const [note, setNote] = useState('');
+  const [offerVoice, setOfferVoice] = useState<RecordedVoiceNote | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showAudit, setShowAudit] = useState(false);
@@ -217,8 +231,10 @@ export function NegotiationPanel({
       return;
     }
 
+    if (offerVoice?.status === 'uploading') return;
+
     const clientRequestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const payload = {
+    const basePayload = {
       pricePerTonne: formPriceNum,
       quantityTonnes: formQtyNum,
       deliveryDate: dateDraft,
@@ -226,16 +242,36 @@ export function NegotiationPanel({
       note: note.trim(),
       clientRequestId,
     };
+    const voiceApiFields = offerVoice
+      ? offerVoice.stagedVoiceNoteId
+        ? { stagedVoiceNoteId: offerVoice.stagedVoiceNoteId }
+        : {
+            voiceNoteDataUrl: offerVoice.dataUrl,
+            voiceNoteFileName: offerVoice.fileName,
+            voiceNoteDurationSec: offerVoice.durationSec,
+          }
+      : {};
+    const voiceQueueField = offerVoice
+      ? {
+          voiceNote: {
+            dataUrl: offerVoice.dataUrl,
+            fileName: offerVoice.fileName,
+            durationSec: offerVoice.durationSec,
+          },
+        }
+      : {};
 
     // Offline-friendly: queue locally if browser reports offline
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       enqueueNegotiationOffer({
-        ...payload,
+        ...basePayload,
+        ...voiceQueueField,
         bidId: bid.id,
         createdAt: new Date().toISOString(),
         fromRole: userRole,
       });
       setNote('');
+      setOfferVoice(null);
       setShowCounter(false);
       onFlash?.(t('negotiation.offlineBanner'));
       return;
@@ -247,11 +283,12 @@ export function NegotiationPanel({
         `/api/bids/${bid.id}/negotiation/offers`,
         {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...basePayload, ...voiceApiFields }),
         },
         token
       );
       setNote('');
+      setOfferVoice(null);
       setShowCounter(false);
       await onRefresh();
       onFlash?.(t('negotiation.sendCounter'));
@@ -259,12 +296,14 @@ export function NegotiationPanel({
       // If fetch failed due to connectivity loss, safely queue locally instead of losing offer
       if (err instanceof TypeError) {
         enqueueNegotiationOffer({
-          ...payload,
+          ...basePayload,
+          ...voiceQueueField,
           bidId: bid.id,
           createdAt: new Date().toISOString(),
           fromRole: userRole,
         });
         setNote('');
+        setOfferVoice(null);
         setShowCounter(false);
         onFlash?.(t('negotiation.offlineBanner'));
       } else {
@@ -277,13 +316,33 @@ export function NegotiationPanel({
 
   async function handleRespond(action: 'accept' | 'reject' | 'withdraw') {
     setError('');
+    const offlineNow = (typeof navigator !== 'undefined' && navigator.onLine === false) || !token;
+    if (offlineNow && userId && action === 'accept') {
+      await enqueueOutboxAction({
+        userId,
+        actionType: 'negotiation_accept',
+        endpoint: `/api/bids/${bid.id}/negotiation/respond`,
+        payload: {
+          action: 'accept',
+          expectedOfferId: pendingOffer?.id,
+        },
+        targetId: bid.id,
+        labelKey: 'offline.actionLabels.negotiation_accept',
+        isConfirmationAction: true,
+      });
+      onFlash?.(t('offline.pendingConfirmToast'));
+      return;
+    }
     setBusy(true);
     try {
       await apiFetch(
         `/api/bids/${bid.id}/negotiation/respond`,
         {
           method: 'POST',
-          body: JSON.stringify({ action }),
+          body: JSON.stringify({
+            action,
+            expectedOfferId: action === 'accept' ? pendingOffer?.id : undefined,
+          }),
         },
         token
       );
@@ -296,7 +355,23 @@ export function NegotiationPanel({
           : t('status.withdrawn')
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      if (err instanceof TypeError && userId && action === 'accept') {
+        await enqueueOutboxAction({
+          userId,
+          actionType: 'negotiation_accept',
+          endpoint: `/api/bids/${bid.id}/negotiation/respond`,
+          payload: {
+            action: 'accept',
+            expectedOfferId: pendingOffer?.id,
+          },
+          targetId: bid.id,
+          labelKey: 'offline.actionLabels.negotiation_accept',
+          isConfirmationAction: true,
+        });
+        onFlash?.(t('offline.pendingConfirmToast'));
+      } else {
+        setError(err instanceof Error ? err.message : t('errors.generic'));
+      }
     } finally {
       setBusy(false);
     }
@@ -348,6 +423,12 @@ export function NegotiationPanel({
               {t('negotiation.finalRound')}
             </span>
           )}
+          {(() => {
+            const pendingNeg = outboxItems.find(
+              (i) => i.targetId === bid.id && (i.status === 'pending_confirmation' || i.status === 'pending' || i.status === 'sending' || i.status === 'failed' || i.status === 'rejected')
+            );
+            return pendingNeg ? <SyncBadge status={pendingNeg.status} compact /> : null;
+          })()}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -553,6 +634,15 @@ export function NegotiationPanel({
                   </span>
                   <span className="tabular-nums">{formatDate(offer.createdAt, lang)}</span>
                 </div>
+                <VoiceNoteList
+                  notes={voiceNotes.filter(
+                    (v) => v.targetType === 'negotiation_offer' && v.targetId === offer.id
+                  )}
+                  targetType="negotiation_offer"
+                  targetId={offer.id}
+                  token={token}
+                  lang={lang}
+                />
               </div>
             );
           })}
@@ -575,6 +665,7 @@ export function NegotiationPanel({
               <div className="text-[11px] text-[#9A5B13]">
                 {t(`negotiation.reasons.${q.reasonCode}`)}
                 {q.note ? ` — ${q.note}` : ''}
+                {q.voiceNote ? ` · ${t('voice.waitingToSend')}` : ''}
               </div>
             </div>
           ))}
@@ -652,28 +743,34 @@ export function NegotiationPanel({
                       <label className="block text-xs text-[#536058] mb-1">
                         {t('negotiation.pricePerTonne')}
                       </label>
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        value={priceDraft}
-                        onChange={(e) => setPriceDraft(e.target.value)}
-                        className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm font-mono tabular-nums min-h-[40px]"
-                      />
+                      <div className="flex items-start gap-1.5">
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={priceDraft}
+                          onChange={(e) => setPriceDraft(e.target.value)}
+                          className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm font-mono tabular-nums min-h-[40px]"
+                        />
+                        <VoiceInputButton lang={lang} mode="number" onResult={(v) => setPriceDraft(v)} />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs text-[#536058] mb-1">
                         {t('negotiation.quantityTonnes')}
                       </label>
-                      <input
-                        type="number"
-                        step="0.5"
-                        min="0.5"
-                        required
-                        value={qtyDraft}
-                        onChange={(e) => setQtyDraft(e.target.value)}
-                        className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm font-mono tabular-nums min-h-[40px]"
-                      />
+                      <div className="flex items-start gap-1.5">
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0.5"
+                          required
+                          value={qtyDraft}
+                          onChange={(e) => setQtyDraft(e.target.value)}
+                          className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm font-mono tabular-nums min-h-[40px]"
+                        />
+                        <VoiceInputButton lang={lang} mode="number" onResult={(v) => setQtyDraft(v)} />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs text-[#536058] mb-1">
@@ -737,21 +834,36 @@ export function NegotiationPanel({
                       <label className="block text-xs text-[#536058] mb-1">
                         {t('common.notes')}
                       </label>
-                      <input
-                        type="text"
-                        maxLength={400}
-                        placeholder={t('negotiation.notePlaceholder')}
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[40px]"
-                      />
+                      <div className="flex items-start gap-1.5">
+                        <input
+                          type="text"
+                          maxLength={400}
+                          placeholder={t('negotiation.notePlaceholder')}
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2 text-sm min-h-[40px]"
+                        />
+                        <VoiceInputButton lang={lang} mode="text" onResult={(v) => setNote(v)} />
+                      </div>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-[#536058] mb-1.5">
+                      {t('voice.voiceNoteLabel')}
+                    </label>
+                    <VoiceNoteRecorder
+                      token={token}
+                      value={offerVoice}
+                      onChange={setOfferVoice}
+                      compact
+                    />
                   </div>
 
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="submit"
-                      disabled={busy}
+                      disabled={busy || offerVoice?.status === 'uploading'}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B5E3A] px-4 py-2 text-sm font-medium text-white hover:bg-[#14482C] disabled:opacity-50 cursor-pointer min-h-[40px]"
                     >
                       <Send className="h-3.5 w-3.5" />
@@ -759,7 +871,10 @@ export function NegotiationPanel({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowCounter(false)}
+                      onClick={() => {
+                        setOfferVoice(null);
+                        setShowCounter(false);
+                      }}
                       className="rounded-lg border border-[#D4D0C5] px-4 py-2 text-sm cursor-pointer min-h-[40px]"
                     >
                       {t('common.cancel')}

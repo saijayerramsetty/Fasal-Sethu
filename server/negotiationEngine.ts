@@ -627,7 +627,8 @@ export function respondToNegotiationOffer(
   user: User,
   bidId: string,
   action: 'accept' | 'reject' | 'withdraw',
-  note?: string
+  note?: string,
+  expectedOfferId?: string
 ): NegotiationMutationResult {
   if (user.role !== 'buyer' && user.role !== 'fpo') {
     return { ok: false, status: 403, error: 'Only the buyer or FPO can respond to this negotiation' };
@@ -650,6 +651,13 @@ export function respondToNegotiationOffer(
   );
   if (!pending) {
     return { ok: false, status: 409, error: 'No pending offer to respond to' };
+  }
+  if (expectedOfferId && pending.id !== expectedOfferId) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'This offer was changed, withdrawn, or replaced while you were offline. Review the latest offer.',
+    };
   }
 
   const nowIso = new Date().toISOString();

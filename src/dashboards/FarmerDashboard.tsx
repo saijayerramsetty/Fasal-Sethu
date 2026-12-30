@@ -23,6 +23,16 @@ import { ContractViewerModal } from '../components/ContractViewerModal.tsx';
 import { TrustScoreBadge } from '../components/TrustScoreBadge.tsx';
 import { MandiPriceCard } from '../components/MandiPriceCard.tsx';
 import { EvidenceGallery } from '../components/EvidenceGallery.tsx';
+import { VoiceNoteRecorder, type RecordedVoiceNote } from '../components/VoiceNoteRecorder.tsx';
+import { VoiceNoteList } from '../components/VoiceNotePlayer.tsx';
+import { VoiceInputButton } from '../components/VoiceInputButton.tsx';
+import { enqueueVoiceNote } from '../lib/voiceQueue.ts';
+import { enqueueDispute } from '../lib/disputeQueue.ts';
+
+import { SyncBadge } from '../components/SyncBadge.tsx';
+import { formatSyncClock } from '../components/OfflineBanner.tsx';
+import type { OutboxAttachment, OutboxItem } from '../lib/offlineDb.ts';
+import { enqueueOutboxAction } from '../lib/syncEngine.ts';
 
 const FARMER_AVATAR = '/src/assets/images/farmer_portrait_field_1797655898413.jpg';
 
@@ -33,6 +43,10 @@ export function FarmerDashboard({
   onLanguageChange,
   onRefresh,
   deepLinkTarget,
+  isOnline = true,
+  lastSyncedAt,
+  outboxItems = [],
+  onOpenSync,
 }: {
   data: WorkspacePayload;
   token: string;
@@ -40,6 +54,10 @@ export function FarmerDashboard({
   onLanguageChange: (lang: LangCode) => void;
   onRefresh: () => Promise<void>;
   deepLinkTarget?: { type: NotificationRelatedType; id: string; nonce: number } | null;
+  isOnline?: boolean;
+  lastSyncedAt?: string | null;
+  outboxItems?: OutboxItem[];
+  onOpenSync?: () => void;
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
@@ -70,9 +88,12 @@ export function FarmerDashboard({
   const [photoStage, setPhotoStage] = useState<'stock_ready' | 'harvest'>('harvest');
   const [photoNotes, setPhotoNotes] = useState('');
   const [cropPhoto, setCropPhoto] = useState<string | undefined>();
+  const [declareVoice, setDeclareVoice] = useState<RecordedVoiceNote | null>(null);
+  const [photoVoice, setPhotoVoice] = useState<RecordedVoiceNote | null>(null);
 
   const [issueDesc, setIssueDesc] = useState('');
   const [issueCat, setIssueCat] = useState('schedule');
+  const [issueVoice, setIssueVoice] = useState<RecordedVoiceNote | null>(null);
 
   const fpo = data.fpos[0];
   const farmerRec = data.farmers[0];
@@ -100,8 +121,48 @@ export function FarmerDashboard({
 
   async function handleDeclareSupply(e: React.FormEvent) {
     e.preventDefault();
-    if (!declareDemandId) return;
+    if (!declareDemandId || declareVoice?.status === 'uploading') return;
     setError('');
+    const voiceApiFields = declareVoice
+      ? declareVoice.stagedVoiceNoteId
+        ? { stagedVoiceNoteId: declareVoice.stagedVoiceNoteId }
+        : {
+            voiceNoteDataUrl: declareVoice.dataUrl,
+            voiceNoteFileName: declareVoice.fileName,
+            voiceNoteDurationSec: declareVoice.durationSec,
+          }
+      : {};
+    const declareAttachments: Array<Omit<OutboxAttachment, 'progress' | 'status'>> = declareVoice
+      ? [
+          {
+            id: `audio-${Date.now()}`,
+            kind: 'audio',
+            fileName: declareVoice.fileName || 'declare-voice.webm',
+            mimeType: declareVoice.mimeType || 'audio/webm',
+            dataUrl: declareVoice.dataUrl,
+            durationSec: declareVoice.durationSec,
+          },
+        ]
+      : [];
+    if (!isOnline || !token || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      await enqueueOutboxAction({
+        userId: data.user.id,
+        actionType: 'declare_supply',
+        endpoint: '/api/supply/declare',
+        payload: {
+          demandId: declareDemandId,
+          declaredTonnes: Number(declareQty),
+          grade: declareGrade,
+          readyDate: declareDate,
+        },
+        attachments: declareAttachments,
+        targetId: declareDemandId,
+        labelKey: 'offline.actionLabels.declare_supply',
+      });
+      setDeclareVoice(null);
+      flash(t('offline.savedOfflineToast'));
+      return;
+    }
     setBusy(true);
     try {
       await apiFetch(
@@ -113,14 +174,36 @@ export function FarmerDashboard({
             declaredTonnes: Number(declareQty),
             grade: declareGrade,
             readyDate: declareDate,
+            ...voiceApiFields,
           }),
         },
         token
       );
+      setDeclareVoice(null);
       await onRefresh();
       flash(t('farmer.declareBtn'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      const msg = err instanceof Error ? err.message : t('errors.generic');
+      if (err instanceof TypeError || /failed to fetch|network|offline/i.test(msg)) {
+        await enqueueOutboxAction({
+          userId: data.user.id,
+          actionType: 'declare_supply',
+          endpoint: '/api/supply/declare',
+          payload: {
+            demandId: declareDemandId,
+            declaredTonnes: Number(declareQty),
+            grade: declareGrade,
+            readyDate: declareDate,
+          },
+          attachments: declareAttachments,
+          targetId: declareDemandId,
+          labelKey: 'offline.actionLabels.declare_supply',
+        });
+        setDeclareVoice(null);
+        flash(t('offline.savedOfflineToast'));
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }
@@ -128,8 +211,50 @@ export function FarmerDashboard({
 
   async function handleUploadHarvestPhoto(e: React.FormEvent) {
     e.preventDefault();
-    if (!linkedBuyerContract) return;
+    if (!linkedBuyerContract || photoVoice?.status === 'uploading') return;
     setError('');
+    const voiceApiFields = photoVoice
+      ? photoVoice.stagedVoiceNoteId
+        ? { stagedVoiceNoteId: photoVoice.stagedVoiceNoteId }
+        : {
+            voiceNoteDataUrl: photoVoice.dataUrl,
+            voiceNoteFileName: photoVoice.fileName,
+            voiceNoteDurationSec: photoVoice.durationSec,
+          }
+      : {};
+    const voiceAttachments: Array<Omit<OutboxAttachment, 'progress' | 'status'>> = photoVoice
+      ? [
+          {
+            id: `audio-${Date.now()}`,
+            kind: 'audio',
+            fileName: photoVoice.fileName || 'harvest-voice.webm',
+            mimeType: photoVoice.mimeType || 'audio/webm',
+            dataUrl: photoVoice.dataUrl,
+            durationSec: photoVoice.durationSec,
+          },
+        ]
+      : [];
+    if (!isOnline || !token || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      await enqueueOutboxAction({
+        userId: data.user.id,
+        actionType: 'milestone_update',
+        endpoint: '/api/milestones',
+        payload: {
+          buyerContractId: linkedBuyerContract.id,
+          stage: photoStage,
+          notes: photoNotes || 'Harvest update from farm.',
+          photoDataUrl: cropPhoto,
+        },
+        attachments: voiceAttachments,
+        targetId: linkedBuyerContract.id,
+        labelKey: 'offline.actionLabels.milestone_update',
+      });
+      setPhotoNotes('');
+      setCropPhoto(undefined);
+      setPhotoVoice(null);
+      flash(t('offline.savedOfflineToast'));
+      return;
+    }
     setBusy(true);
     try {
       await apiFetch(
@@ -141,16 +266,39 @@ export function FarmerDashboard({
             stage: photoStage,
             notes: photoNotes || 'Harvest update from farm.',
             photoDataUrl: cropPhoto,
+            ...voiceApiFields,
           }),
         },
         token
       );
       setPhotoNotes('');
       setCropPhoto(undefined);
+      setPhotoVoice(null);
       await onRefresh();
       flash(t('common.photoSelected'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      if (err instanceof TypeError) {
+        await enqueueOutboxAction({
+          userId: data.user.id,
+          actionType: 'milestone_update',
+          endpoint: '/api/milestones',
+          payload: {
+            buyerContractId: linkedBuyerContract.id,
+            stage: photoStage,
+            notes: photoNotes || 'Harvest update from farm.',
+            photoDataUrl: cropPhoto,
+          },
+          attachments: voiceAttachments,
+          targetId: linkedBuyerContract.id,
+          labelKey: 'offline.actionLabels.milestone_update',
+        });
+        setPhotoNotes('');
+        setCropPhoto(undefined);
+        setPhotoVoice(null);
+        flash(t('offline.savedOfflineToast'));
+      } else {
+        setError(err instanceof Error ? err.message : t('errors.generic'));
+      }
     } finally {
       setBusy(false);
     }
@@ -158,8 +306,50 @@ export function FarmerDashboard({
 
   async function handleRaiseIssue(e: React.FormEvent) {
     e.preventDefault();
-    if (!linkedBuyerContract) return;
+    if (!linkedBuyerContract || issueVoice?.status === 'uploading') return;
     setError('');
+    const voiceApiFields = issueVoice
+      ? issueVoice.stagedVoiceNoteId
+        ? { stagedVoiceNoteId: issueVoice.stagedVoiceNoteId }
+        : {
+            voiceNoteDataUrl: issueVoice.dataUrl,
+            voiceNoteFileName: issueVoice.fileName,
+            voiceNoteDurationSec: issueVoice.durationSec,
+          }
+      : {};
+    const voiceAttachments: Array<Omit<OutboxAttachment, 'progress' | 'status'>> = issueVoice
+      ? [
+          {
+            id: `audio-${Date.now()}`,
+            kind: 'audio',
+            fileName: issueVoice.fileName || 'issue-voice.webm',
+            mimeType: issueVoice.mimeType || 'audio/webm',
+            dataUrl: issueVoice.dataUrl,
+            durationSec: issueVoice.durationSec,
+          },
+        ]
+      : [];
+
+    if (!isOnline || !token || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      await enqueueOutboxAction({
+        userId: data.user.id,
+        actionType: 'dispute_create',
+        endpoint: '/api/disputes',
+        payload: {
+          buyerContractId: linkedBuyerContract.id,
+          category: issueCat,
+          description: issueDesc,
+        },
+        attachments: voiceAttachments,
+        targetId: linkedBuyerContract.id,
+        labelKey: 'offline.actionLabels.dispute_create',
+      });
+      setIssueDesc('');
+      setIssueVoice(null);
+      flash(t('offline.savedOfflineToast'));
+      return;
+    }
+
     setBusy(true);
     try {
       await apiFetch(
@@ -170,15 +360,37 @@ export function FarmerDashboard({
             buyerContractId: linkedBuyerContract.id,
             category: issueCat,
             description: issueDesc,
+            ...voiceApiFields,
           }),
         },
         token
       );
       setIssueDesc('');
+      setIssueVoice(null);
       await onRefresh();
       flash(t('status.open'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      const msg = err instanceof Error ? err.message : t('errors.generic');
+      if (err instanceof TypeError || /failed to fetch|network|offline/i.test(msg)) {
+        await enqueueOutboxAction({
+          userId: data.user.id,
+          actionType: 'dispute_create',
+          endpoint: '/api/disputes',
+          payload: {
+            buyerContractId: linkedBuyerContract.id,
+            category: issueCat,
+            description: issueDesc,
+          },
+          attachments: voiceAttachments,
+          targetId: linkedBuyerContract.id,
+          labelKey: 'offline.actionLabels.dispute_create',
+        });
+        setIssueDesc('');
+        setIssueVoice(null);
+        flash(t('offline.savedOfflineToast'));
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }
@@ -205,9 +417,16 @@ export function FarmerDashboard({
           />
           <div className="min-w-0">
             <h1 className="text-2xl font-bold text-[#1B241E] truncate">{displayName}</h1>
-            <p className="text-sm text-[#536058]">
-              {t('farmer.belongTo')} <strong className="text-[#1B241E]">{fpoLabel}</strong>
-              {farmerRec ? ` · ${getLocalized(farmerRec, 'village', lang)}` : ''}
+            <p className="text-sm text-[#536058] flex flex-wrap items-center gap-2">
+              <span>
+                {t('farmer.belongTo')} <strong className="text-[#1B241E]">{fpoLabel}</strong>
+                {farmerRec ? ` · ${getLocalized(farmerRec, 'village', lang)}` : ''}
+              </span>
+              {lastSyncedAt && (
+                <span className="text-xs text-[#1B5E3A] bg-[#EEF5F0] border border-[#D4E6DA] rounded-full px-2 py-0.5">
+                  {t('offline.lastUpdated', { time: formatSyncClock(lastSyncedAt) })}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -401,11 +620,22 @@ export function FarmerDashboard({
                 const dem = data.demands.find((d) => d.id === s.demandId);
                 const crop = data.crops.find((c) => c.id === dem?.cropId);
                 return (
-                  <div key={s.id} className="flex items-center justify-between rounded-lg bg-[#F7F6F2] p-3 text-sm">
-                    <span>
-                      <strong>{getCropName(crop, lang)}</strong> · {s.requestedTonnes} {t('common.tonnes')} · {formatDate(s.readyDate, lang)}
-                    </span>
-                    <StatusLabel status={s.status} />
+                  <div key={s.id} className="rounded-lg bg-[#F7F6F2] p-3 text-sm space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        <strong>{getCropName(crop, lang)}</strong> · {s.requestedTonnes} {t('common.tonnes')} · {formatDate(s.readyDate, lang)}
+                      </span>
+                      <StatusLabel status={s.status} />
+                    </div>
+                    <VoiceNoteList
+                      notes={(data.voiceNotes || []).filter(
+                        (v) => v.targetType === 'supply_entry' && v.targetId === s.id
+                      )}
+                      targetType="supply_entry"
+                      targetId={s.id}
+                      token={token}
+                      lang={lang}
+                    />
                   </div>
                 );
               })}
@@ -427,15 +657,18 @@ export function FarmerDashboard({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium mb-1">{t('farmer.availableQty')}</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  required
-                  value={declareQty}
-                  onChange={(e) => setDeclareQty(e.target.value)}
-                  className="w-full rounded-lg border border-[#D4D0C5] px-3 py-3 text-base min-h-[48px]"
-                />
+                <div className="flex items-start gap-1.5">
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    required
+                    value={declareQty}
+                    onChange={(e) => setDeclareQty(e.target.value)}
+                    className="w-full rounded-lg border border-[#D4D0C5] px-3 py-3 text-base min-h-[48px]"
+                  />
+                  <VoiceInputButton lang={lang} mode="number" onResult={(v) => setDeclareQty(v)} />
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">{t('farmer.readyDate')}</label>
@@ -458,10 +691,14 @@ export function FarmerDashboard({
               <option value="Grade B">{localizeGrade('Grade B', lang)}</option>
               <option value="Export Grade">{localizeGrade('Export Grade', lang)}</option>
             </select>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-[#536058]">{t('voice.voiceNoteLabel')}</label>
+              <VoiceNoteRecorder token={token} value={declareVoice} onChange={setDeclareVoice} />
+            </div>
             <button
               type="submit"
-              disabled={busy}
-              className="w-full rounded-lg bg-[#1B5E3A] py-3.5 text-base font-semibold text-white hover:bg-[#14482C] min-h-[52px] cursor-pointer"
+              disabled={busy || declareVoice?.status === 'uploading'}
+              className="w-full rounded-lg bg-[#1B5E3A] py-3.5 text-base font-semibold text-white hover:bg-[#14482C] disabled:opacity-50 min-h-[52px] cursor-pointer"
             >
               {t('farmer.declareBtn')}
             </button>
@@ -484,18 +721,25 @@ export function FarmerDashboard({
                 <option value="stock_ready">{t('stages.stock_ready')}</option>
                 <option value="harvest">{t('stages.harvest')}</option>
               </select>
-              <input
-                type="text"
-                placeholder={t('common.notes')}
-                value={photoNotes}
-                onChange={(e) => setPhotoNotes(e.target.value)}
-                className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2.5 text-base min-h-[46px]"
-              />
+              <div className="flex items-start gap-1.5">
+                <input
+                  type="text"
+                  placeholder={t('common.notes')}
+                  value={photoNotes}
+                  onChange={(e) => setPhotoNotes(e.target.value)}
+                  className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2.5 text-base min-h-[46px]"
+                />
+                <VoiceInputButton lang={lang} mode="text" onResult={(v) => setPhotoNotes((prev) => (prev ? `${prev} ${v}` : v))} />
+              </div>
               <PhotoUploader label={t('common.uploadPhoto')} value={cropPhoto} onChange={setCropPhoto} />
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#536058]">{t('voice.voiceNoteLabel')}</label>
+                <VoiceNoteRecorder token={token} value={photoVoice} onChange={setPhotoVoice} compact />
+              </div>
               <button
                 type="submit"
-                disabled={busy}
-                className="w-full rounded-lg bg-[#1B5E3A] py-3 text-base font-medium text-white min-h-[48px] cursor-pointer"
+                disabled={busy || photoVoice?.status === 'uploading'}
+                className="w-full rounded-lg bg-[#1B5E3A] py-3 text-base font-medium text-white disabled:opacity-50 min-h-[48px] cursor-pointer"
               >
                 {t('common.submit')}
               </button>
@@ -514,18 +758,25 @@ export function FarmerDashboard({
                   <option key={cat} value={cat}>{t(`disputeCategories.${cat}`)}</option>
                 ))}
               </select>
-              <textarea
-                rows={2}
-                required
-                placeholder={t('common.description')}
-                value={issueDesc}
-                onChange={(e) => setIssueDesc(e.target.value)}
-                className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2.5 text-base"
-              />
+              <div className="flex items-start gap-1.5">
+                <textarea
+                  rows={2}
+                  required
+                  placeholder={t('common.description')}
+                  value={issueDesc}
+                  onChange={(e) => setIssueDesc(e.target.value)}
+                  className="w-full rounded-lg border border-[#D4D0C5] px-3 py-2.5 text-base"
+                />
+                <VoiceInputButton lang={lang} mode="text" onResult={(v) => setIssueDesc((prev) => (prev ? `${prev} ${v}` : v))} />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#536058]">{t('voice.voiceNoteLabel')}</label>
+                <VoiceNoteRecorder token={token} value={issueVoice} onChange={setIssueVoice} compact />
+              </div>
               <button
                 type="submit"
-                disabled={busy}
-                className="w-full rounded-lg border border-[#1B5E3A] py-3 text-base font-medium text-[#1B5E3A] hover:bg-[#E8F1EC] min-h-[48px] cursor-pointer"
+                disabled={busy || issueVoice?.status === 'uploading'}
+                className="w-full rounded-lg border border-[#1B5E3A] py-3 text-base font-medium text-[#1B5E3A] hover:bg-[#E8F1EC] disabled:opacity-50 min-h-[48px] cursor-pointer"
               >
                 {t('common.submit')}
               </button>
@@ -544,6 +795,15 @@ export function FarmerDashboard({
                     <StatusLabel status={d.status} />
                   </div>
                   <p className="text-sm text-[#3F4A43]">{d.description}</p>
+                  <VoiceNoteList
+                    notes={(data.voiceNotes || []).filter(
+                      (v) => v.targetType === 'dispute' && v.targetId === d.id
+                    )}
+                    targetType="dispute"
+                    targetId={d.id}
+                    token={token}
+                    lang={lang}
+                  />
                   <EvidenceGallery
                     disputeId={d.id}
                     initialEvidence={(data.disputeEvidence || []).filter((e) => e.disputeId === d.id)}
@@ -572,19 +832,87 @@ export function FarmerDashboard({
           changeRequests={data.changeRequests.filter((cr) => cr.contractType === 'farmer' && cr.contractId === viewingContract.id)}
           trustScores={data.trustScores}
           trustScoreEvents={data.trustScoreEvents}
+          voiceNotes={data.voiceNotes || []}
+          token={token}
           lang={lang}
           onLanguageChange={onLanguageChange}
           canAccept={!viewingContract.farmerAcceptedAt}
+          isOnline={isOnline && Boolean(token)}
+          pendingConfirmItem={outboxItems.find(
+            (i) =>
+              i.actionType === 'contract_accept_farmer' &&
+              i.targetId === viewingContract.id &&
+              i.status !== 'synced'
+          )}
           onAcceptWithOtp={async (otp) => {
-            await apiFetch(`/api/farmer-contracts/${viewingContract.id}/accept`, {
-              method: 'POST',
-              body: JSON.stringify({ otp }),
-            }, token);
-            await onRefresh();
-            setViewingContract(null);
-            flash(t('status.accepted'));
+            if (!isOnline || !token) {
+              await enqueueOutboxAction({
+                userId: data.user.id,
+                actionType: 'contract_accept_farmer',
+                endpoint: `/api/farmer-contracts/${viewingContract.id}/accept`,
+                payload: { otp, expectedVersion: viewingContract.version },
+                targetId: viewingContract.id,
+                labelKey: 'offline.actionLabels.contract_accept_farmer',
+                isConfirmationAction: true,
+              });
+              setViewingContract(null);
+              flash(t('offline.pendingConfirmToast'));
+              onOpenSync?.();
+              return;
+            }
+            try {
+              await apiFetch(`/api/farmer-contracts/${viewingContract.id}/accept`, {
+                method: 'POST',
+                body: JSON.stringify({ otp, expectedVersion: viewingContract.version }),
+              }, token);
+              await onRefresh();
+              setViewingContract(null);
+              flash(t('status.accepted'));
+            } catch (err) {
+              if (err instanceof TypeError) {
+                await enqueueOutboxAction({
+                  userId: data.user.id,
+                  actionType: 'contract_accept_farmer',
+                  endpoint: `/api/farmer-contracts/${viewingContract.id}/accept`,
+                  payload: { otp, expectedVersion: viewingContract.version },
+                  targetId: viewingContract.id,
+                  labelKey: 'offline.actionLabels.contract_accept_farmer',
+                  isConfirmationAction: true,
+                });
+                setViewingContract(null);
+                flash(t('offline.pendingConfirmToast'));
+              } else {
+                throw err;
+              }
+            }
           }}
-          onProposeChange={async (fieldName, proposedValue, reason) => {
+          onProposeChange={async (fieldName, proposedValue, reason, voiceNote) => {
+            const voiceAtt: Array<Omit<OutboxAttachment, 'progress' | 'status'>> =
+              voiceNote?.voiceNoteDataUrl
+                ? [
+                    {
+                      id: `vn-${Date.now()}`,
+                      kind: 'audio',
+                      fileName: voiceNote.voiceNoteFileName || 'change-voice.webm',
+                      mimeType: 'audio/webm',
+                      dataUrl: voiceNote.voiceNoteDataUrl,
+                      durationSec: voiceNote.voiceNoteDurationSec,
+                    },
+                  ]
+                : [];
+            if (!isOnline || !token) {
+              await enqueueOutboxAction({
+                userId: data.user.id,
+                actionType: 'contract_change_request',
+                endpoint: '/api/contracts/change-requests',
+                payload: { contractType: 'farmer', contractId: viewingContract.id, fieldName, proposedValue, reason },
+                attachments: voiceAtt,
+                targetId: viewingContract.id,
+                labelKey: 'offline.actionLabels.contract_change_request',
+              });
+              flash(t('offline.savedOfflineToast'));
+              return;
+            }
             await apiFetch('/api/contracts/change-requests', {
               method: 'POST',
               body: JSON.stringify({
@@ -593,6 +921,7 @@ export function FarmerDashboard({
                 fieldName,
                 proposedValue,
                 reason,
+                ...(voiceNote || {}),
               }),
             }, token);
             await onRefresh();

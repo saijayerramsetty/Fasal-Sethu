@@ -22,13 +22,37 @@ import {
   UPLOAD_DIR,
   getBackedTonnesForBuyerContract,
   getDb,
+  getIdempotentResponse,
   nextId,
   pushNotification,
   refreshDemandStatus,
   resetDb,
   saveDb,
+  saveIdempotentResponse,
   saveUploadedImage,
 } from './server/store.ts';
+
+function extractIdempotencyKey(req: express.Request): string | undefined {
+  const headerKey = req.header('Idempotency-Key') || req.header('idempotency-key');
+  if (headerKey && headerKey.trim().length > 0 && headerKey.trim().length <= 140) {
+    return headerKey.trim();
+  }
+  const bodyKey =
+    req.body && typeof req.body === 'object' && typeof (req.body as { clientRequestId?: unknown }).clientRequestId === 'string'
+      ? (req.body as { clientRequestId: string }).clientRequestId.trim()
+      : '';
+  if (bodyKey.length > 0 && bodyKey.length <= 140) return bodyKey;
+  return undefined;
+}
+
+function extractDeviceCreatedAt(req: express.Request): string | undefined {
+  const raw =
+    req.body && typeof req.body === 'object' && typeof (req.body as { deviceCreatedAt?: unknown }).deviceCreatedAt === 'string'
+      ? (req.body as { deviceCreatedAt: string }).deviceCreatedAt
+      : '';
+  if (!raw || Number.isNaN(Date.parse(raw))) return undefined;
+  return raw;
+}
 import { transliterateNameOrPlace } from './server/transliterate.ts';
 import {
   recalculateBuyerTrust,
@@ -61,6 +85,16 @@ import {
   savePrivateEvidenceDataUrl,
   verifySignedEvidenceToken,
 } from './server/evidenceService.ts';
+import {
+  attachSignedVoiceUrls,
+  attachVoiceNoteToTarget,
+  canUserAccessVoiceNote,
+  canUserAccessVoiceTarget,
+  ensureVoiceArrays,
+  resolveVoiceDiskPath,
+  savePrivateVoiceDataUrl,
+  verifySignedVoiceToken,
+} from './server/voiceService.ts';
 
 function toPublicUser(u: DatabaseState['users'][number]): PublicUser {
   return {
@@ -138,7 +172,13 @@ function buildWorkspaceForUser(db: DatabaseState, userId: string): WorkspacePayl
 
   ensureNegotiationArrays(db);
   ensureEvidenceArrays(db);
+  ensureVoiceArrays(db);
   sweepExpiredOffers(db);
+
+  const voiceNotesForUser = attachSignedVoiceUrls(
+    db.voiceNotes.filter((vn) => canUserAccessVoiceNote(db, user, vn)),
+    user.id
+  );
 
   if (user.role === 'admin') {
     return {
@@ -159,6 +199,7 @@ function buildWorkspaceForUser(db: DatabaseState, userId: string): WorkspacePayl
       paymentSplits: db.paymentSplits,
       disputes: db.disputes,
       disputeEvidence: attachSignedUrls(db.disputeEvidence, user.id),
+      voiceNotes: voiceNotesForUser,
       notifications,
       ratings: db.ratings,
       negotiations: db.negotiations,
@@ -205,6 +246,7 @@ function buildWorkspaceForUser(db: DatabaseState, userId: string): WorkspacePayl
         const dispIds = new Set(db.disputes.filter((d) => bcIds.has(d.buyerContractId)).map((d) => d.id));
         return attachSignedUrls(db.disputeEvidence.filter((ev) => dispIds.has(ev.disputeId)), user.id);
       })(),
+      voiceNotes: voiceNotesForUser,
       notifications,
       ratings: db.ratings,
       negotiations: db.negotiations.filter((n) => bidIds.has(n.bidId)),
@@ -249,6 +291,7 @@ function buildWorkspaceForUser(db: DatabaseState, userId: string): WorkspacePayl
         const dispIds = new Set(db.disputes.filter((d) => bcIds.has(d.buyerContractId)).map((d) => d.id));
         return attachSignedUrls(db.disputeEvidence.filter((ev) => dispIds.has(ev.disputeId)), user.id);
       })(),
+      voiceNotes: voiceNotesForUser,
       notifications,
       ratings: db.ratings,
       negotiations: db.negotiations.filter((n) => fpoBidIds.has(n.bidId)),
@@ -302,6 +345,7 @@ function buildWorkspaceForUser(db: DatabaseState, userId: string): WorkspacePayl
       );
       return attachSignedUrls(db.disputeEvidence.filter((ev) => dispIds.has(ev.disputeId)), user.id);
     })(),
+    voiceNotes: voiceNotesForUser,
     notifications,
     ratings: db.ratings,
     // Farmers must never see buyer–FPO negotiations
@@ -975,6 +1019,12 @@ app.post('/api/supply/declare', requireAuth, (req: AuthedRequest, res) => {
     grade: z.string().min(2).max(40),
     readyDate: z.string().min(8),
     notes: z.string().max(300).optional(),
+    stagedVoiceNoteId: z.string().optional(),
+    voiceNoteDataUrl: z.string().optional(),
+    voiceNoteFileName: z.string().max(120).optional(),
+    voiceNoteDurationSec: z.number().min(0).max(125).optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -982,6 +1032,14 @@ app.post('/api/supply/declare', requireAuth, (req: AuthedRequest, res) => {
     return;
   }
   const db = getDb();
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
+  const serverTimestamp = new Date().toISOString();
+  const deviceCreatedAt = extractDeviceCreatedAt(req);
   const user = db.users.find((u) => u.id === req.auth!.userId);
   const farmerId = req.auth!.role === 'farmer' ? user?.farmerId : parsed.data.farmerId;
   const farmer = db.farmers.find((f) => f.id === farmerId);
@@ -1002,7 +1060,9 @@ app.post('/api/supply/declare', requireAuth, (req: AuthedRequest, res) => {
     entry.readyDate = parsed.data.readyDate;
     entry.status = 'declared';
     entry.notes = parsed.data.notes || '';
-    entry.updatedAt = new Date().toISOString();
+    entry.deviceCreatedAt = deviceCreatedAt;
+    entry.serverTimestamp = serverTimestamp;
+    entry.updatedAt = serverTimestamp;
   } else {
     entry = {
       id: nextId('sup'),
@@ -1015,12 +1075,39 @@ app.post('/api/supply/declare', requireAuth, (req: AuthedRequest, res) => {
       readyDate: parsed.data.readyDate,
       status: 'declared',
       notes: parsed.data.notes || '',
-      updatedAt: new Date().toISOString(),
+      deviceCreatedAt,
+      serverTimestamp,
+      updatedAt: serverTimestamp,
     };
     db.supplyEntries.push(entry);
   }
+  let voiceNote = null;
+  if (user && (parsed.data.stagedVoiceNoteId || parsed.data.voiceNoteDataUrl)) {
+    voiceNote = attachVoiceNoteToTarget(
+      db,
+      user,
+      'supply_entry',
+      entry.id,
+      {
+        stagedVoiceNoteId: parsed.data.stagedVoiceNoteId,
+        voiceNoteDataUrl: parsed.data.voiceNoteDataUrl,
+        voiceNoteFileName: parsed.data.voiceNoteFileName,
+        voiceNoteDurationSec: parsed.data.voiceNoteDurationSec,
+        clientRequestId: idemKey ? `vn-${idemKey}` : undefined,
+      },
+      nextId
+    );
+    const fpoUsers = db.users.filter((u) => u.role === 'fpo' && u.fpoId === farmer.fpoId).map((u) => u.id);
+    emitToUsers(fpoUsers, 'voice_note:updated', { targetType: 'supply_entry', targetId: entry.id });
+  }
+  const body = {
+    entry,
+    voiceNote: voiceNote ? attachSignedVoiceUrls([voiceNote], req.auth!.userId)[0] : undefined,
+    serverTimestamp,
+  };
+  saveIdempotentResponse(db, req.auth!.userId, idemKey, 200, body, serverTimestamp);
   saveDb();
-  res.json({ entry });
+  res.json(body);
 });
 
 // ---------- Farmer Contracts ----------
@@ -1115,13 +1202,25 @@ app.post('/api/farmer-contracts', requireAuth, async (req: AuthedRequest, res) =
 });
 
 app.post('/api/farmer-contracts/:id/accept', requireAuth, (req: AuthedRequest, res) => {
-  const schema = z.object({ otp: z.string().length(6) });
+  const schema = z.object({
+    otp: z.string().length(6),
+    expectedVersion: z.number().int().positive().optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
+  });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success || parsed.data.otp !== MOCK_OTP_CODE) {
     res.status(400).json({ error: 'Invalid OTP code. Use 123456 for demo acceptance.' });
     return;
   }
   const db = getDb();
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
+  const serverTimestamp = new Date().toISOString();
   const user = db.users.find((u) => u.id === req.auth!.userId);
   const fc = db.farmerContracts.find((c) => c.id === req.params.id);
   if (!fc || !user) {
@@ -1132,8 +1231,20 @@ app.post('/api/farmer-contracts/:id/accept', requireAuth, (req: AuthedRequest, r
     res.status(403).json({ error: 'Not your contract' });
     return;
   }
+  if (parsed.data.expectedVersion !== undefined && fc.version !== parsed.data.expectedVersion) {
+    res.status(409).json({
+      error: `This contract was updated to version ${fc.version} while you were offline. Review the latest terms before confirming.`,
+    });
+    return;
+  }
+  if (fc.status === 'accepted' || fc.status === 'completed' || fc.status === 'disputed') {
+    res.status(409).json({
+      error: `This contract is already ${fc.status} and cannot be re-accepted.`,
+    });
+    return;
+  }
   fc.status = 'accepted';
-  fc.farmerAcceptedAt = new Date().toISOString();
+  fc.farmerAcceptedAt = serverTimestamp;
   fc.version += 1;
   db.contractVersions.unshift({
     id: nextId('cv'),
@@ -1146,14 +1257,16 @@ app.post('/api/farmer-contracts/:id/accept', requireAuth, (req: AuthedRequest, r
     changedByNameTe: user.nameTe,
     changeSummary: 'Accepted digitally via OTP verification.',
     snapshot: { status: fc.status, acceptedAt: fc.farmerAcceptedAt },
-    createdAt: new Date().toISOString(),
+    createdAt: serverTimestamp,
   });
   const fpoUser = db.users.find((u) => u.role === 'fpo' && u.fpoId === fc.fpoId);
   if (fpoUser) {
     pushNotification(db, fpoUser.id, 'contract_signed', { contract: fc.contractCode }, { relatedType: 'farmer_contract', relatedId: fc.id });
   }
+  const body = { farmerContract: fc, serverTimestamp };
+  saveIdempotentResponse(db, req.auth!.userId, idemKey, 200, body, serverTimestamp);
   saveDb();
-  res.json({ farmerContract: fc });
+  res.json(body);
 });
 
 app.post('/api/farmer-contracts/:id/drop', requireAuth, (req: AuthedRequest, res) => {
@@ -1504,7 +1617,12 @@ app.post('/api/bids/:id/negotiation/offers', requireAuth, async (req: AuthedRequ
       'other',
     ]),
     note: z.string().max(400).optional(),
-    clientRequestId: z.string().max(80).optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
+    stagedVoiceNoteId: z.string().optional(),
+    voiceNoteDataUrl: z.string().optional(),
+    voiceNoteFileName: z.string().max(120).optional(),
+    voiceNoteDurationSec: z.number().min(0).max(125).optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -1513,24 +1631,59 @@ app.post('/api/bids/:id/negotiation/offers', requireAuth, async (req: AuthedRequ
   }
   await withNegotiationLock(() => {
     const db = getDb();
+    const idemKey = extractIdempotencyKey(req);
+    const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+    if (cached) {
+      res.status(cached.status).json(cached.body);
+      return;
+    }
     sweepExpiredOffers(db);
     const user = db.users.find((u) => u.id === req.auth!.userId);
     if (!user) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
-    const result = submitNegotiationOffer(db, user, req.params.id, parsed.data);
+    const result = submitNegotiationOffer(db, user, req.params.id, {
+      ...parsed.data,
+      clientRequestId: idemKey || parsed.data.clientRequestId,
+    });
     if (!result.ok) {
       if (result.negotiation?.status === 'closed') saveDb();
       res.status(result.status || 400).json({ error: result.error });
       return;
     }
-    saveDb();
-    res.status(201).json({
+    const serverTimestamp = new Date().toISOString();
+    if (result.offer) {
+      result.offer.deviceCreatedAt = extractDeviceCreatedAt(req);
+      result.offer.serverTimestamp = serverTimestamp;
+    }
+    let voiceNote = null;
+    if (result.offer && (parsed.data.stagedVoiceNoteId || parsed.data.voiceNoteDataUrl)) {
+      voiceNote = attachVoiceNoteToTarget(
+        db,
+        user,
+        'negotiation_offer',
+        result.offer.id,
+        {
+          stagedVoiceNoteId: parsed.data.stagedVoiceNoteId,
+          voiceNoteDataUrl: parsed.data.voiceNoteDataUrl,
+          voiceNoteFileName: parsed.data.voiceNoteFileName,
+          voiceNoteDurationSec: parsed.data.voiceNoteDurationSec,
+          clientRequestId: idemKey ? `vn-${idemKey}` : undefined,
+        },
+        nextId
+      );
+    }
+    const body = {
       negotiation: result.negotiation,
       offer: result.offer,
       bid: result.bid,
-    });
+      voiceNote: voiceNote ? attachSignedVoiceUrls([voiceNote], user.id)[0] : undefined,
+      serverTimestamp,
+    };
+    saveIdempotentResponse(db, user.id, idemKey, 201, body, serverTimestamp);
+    saveDb();
+    res.status(201).json(body);
   });
 });
 
@@ -1538,6 +1691,9 @@ app.post('/api/bids/:id/negotiation/respond', requireAuth, async (req: AuthedReq
   const schema = z.object({
     action: z.enum(['accept', 'reject', 'withdraw']),
     note: z.string().max(400).optional(),
+    expectedOfferId: z.string().optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -1546,6 +1702,12 @@ app.post('/api/bids/:id/negotiation/respond', requireAuth, async (req: AuthedReq
   }
   await withNegotiationLock(() => {
     const db = getDb();
+    const idemKey = extractIdempotencyKey(req);
+    const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+    if (cached) {
+      res.status(cached.status).json(cached.body);
+      return;
+    }
     sweepExpiredOffers(db);
     const user = db.users.find((u) => u.id === req.auth!.userId);
     if (!user) {
@@ -1557,18 +1719,23 @@ app.post('/api/bids/:id/negotiation/respond', requireAuth, async (req: AuthedReq
       user,
       req.params.id,
       parsed.data.action,
-      parsed.data.note
+      parsed.data.note,
+      parsed.data.expectedOfferId
     );
     if (!result.ok) {
       res.status(result.status || 400).json({ error: result.error });
       return;
     }
-    saveDb();
-    res.json({
+    const serverTimestamp = new Date().toISOString();
+    const body = {
       negotiation: result.negotiation,
       offer: result.offer,
       bid: result.bid,
-    });
+      serverTimestamp,
+    };
+    saveIdempotentResponse(db, user.id, idemKey, 200, body, serverTimestamp);
+    saveDb();
+    res.json(body);
   });
 });
 
@@ -1637,13 +1804,25 @@ app.patch('/api/fpos/:id/margin-setting', requireAuth, (req: AuthedRequest, res)
 });
 
 app.post('/api/buyer-contracts/:id/accept', requireAuth, (req: AuthedRequest, res) => {
-  const schema = z.object({ otp: z.string().length(6) });
+  const schema = z.object({
+    otp: z.string().length(6),
+    expectedVersion: z.number().int().positive().optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
+  });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success || parsed.data.otp !== MOCK_OTP_CODE) {
     res.status(400).json({ error: 'Invalid OTP code. Use 123456 for demo verification.' });
     return;
   }
   const db = getDb();
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
+  const serverTimestamp = new Date().toISOString();
   const user = db.users.find((u) => u.id === req.auth!.userId);
   const bc = db.buyerContracts.find((c) => c.id === req.params.id);
   if (!bc || !user) {
@@ -1658,6 +1837,18 @@ app.post('/api/buyer-contracts/:id/accept', requireAuth, (req: AuthedRequest, re
     res.status(403).json({ error: 'Forbidden' });
     return;
   }
+  if (parsed.data.expectedVersion !== undefined && bc.version !== parsed.data.expectedVersion) {
+    res.status(409).json({
+      error: `This contract changed to version ${bc.version} while you were offline. Review the latest version before accepting.`,
+    });
+    return;
+  }
+  if ((user.role === 'buyer' && bc.buyerAcceptedAt) || (user.role === 'fpo' && bc.fpoAcceptedAt)) {
+    res.status(409).json({
+      error: 'You have already accepted this contract version.',
+    });
+    return;
+  }
   const backed = getBackedTonnesForBuyerContract(db, bc.id);
   if (backed < bc.quantityTonnes) {
     res.status(400).json({
@@ -1665,8 +1856,8 @@ app.post('/api/buyer-contracts/:id/accept', requireAuth, (req: AuthedRequest, re
     });
     return;
   }
-  if (user.role === 'buyer') bc.buyerAcceptedAt = new Date().toISOString();
-  if (user.role === 'fpo') bc.fpoAcceptedAt = new Date().toISOString();
+  if (user.role === 'buyer') bc.buyerAcceptedAt = serverTimestamp;
+  if (user.role === 'fpo') bc.fpoAcceptedAt = serverTimestamp;
   bc.status = bc.buyerAcceptedAt && bc.fpoAcceptedAt ? 'active' : 'accepted';
   bc.version += 1;
 
@@ -1681,7 +1872,7 @@ app.post('/api/buyer-contracts/:id/accept', requireAuth, (req: AuthedRequest, re
     changedByNameTe: user.nameTe,
     changeSummary: `Digitally accepted via OTP by ${user.fullName}.`,
     snapshot: { status: bc.status },
-    createdAt: new Date().toISOString(),
+    createdAt: serverTimestamp,
   });
 
   if (!db.milestones.some((m) => m.buyerContractId === bc.id && m.stage === 'contract_signed')) {
@@ -1695,13 +1886,26 @@ app.post('/api/buyer-contracts/:id/accept', requireAuth, (req: AuthedRequest, re
       updatedByNameTe: user.nameTe,
       updatedByRole: user.role,
       notes: 'Contract signed by both parties via OTP.',
-      recordedAt: new Date().toISOString(),
+      serverTimestamp,
+      recordedAt: serverTimestamp,
     });
   }
 
+  // Trigger backup SMS/WhatsApp notification for the counterparty
+  const otherBuyer = user.role !== 'buyer' ? db.users.find((u) => u.id === bc.buyerUserId) : undefined;
+  const otherFpo = user.role !== 'fpo' ? db.users.find((u) => u.role === 'fpo' && u.fpoId === bc.fpoId) : undefined;
+  if (otherBuyer) {
+    pushNotification(db, otherBuyer.id, 'contract_signed', { contract: bc.contractCode }, { relatedType: 'buyer_contract', relatedId: bc.id });
+  }
+  if (otherFpo) {
+    pushNotification(db, otherFpo.id, 'contract_signed', { contract: bc.contractCode }, { relatedType: 'buyer_contract', relatedId: bc.id });
+  }
+
   refreshDemandStatus(db, bc.demandId);
+  const body = { buyerContract: bc, serverTimestamp };
+  saveIdempotentResponse(db, req.auth!.userId, idemKey, 200, body, serverTimestamp);
   saveDb();
-  res.json({ buyerContract: bc });
+  res.json(body);
 });
 
 // ---------- Contract Change Requests ----------
@@ -1712,6 +1916,12 @@ app.post('/api/contracts/change-requests', requireAuth, (req: AuthedRequest, res
     fieldName: z.string().min(2).max(50),
     proposedValue: z.string().min(1).max(160),
     reason: z.string().min(3).max(400),
+    stagedVoiceNoteId: z.string().optional(),
+    voiceNoteDataUrl: z.string().optional(),
+    voiceNoteFileName: z.string().max(120).optional(),
+    voiceNoteDurationSec: z.number().min(0).max(125).optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -1719,6 +1929,14 @@ app.post('/api/contracts/change-requests', requireAuth, (req: AuthedRequest, res
     return;
   }
   const db = getDb();
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
+  const serverTimestamp = new Date().toISOString();
+  const deviceCreatedAt = extractDeviceCreatedAt(req);
   const user = db.users.find((u) => u.id === req.auth!.userId);
   if (!user) {
     res.status(404).json({ error: 'User not found' });
@@ -1747,11 +1965,36 @@ app.post('/api/contracts/change-requests', requireAuth, (req: AuthedRequest, res
     proposedValue: parsed.data.proposedValue,
     reason: parsed.data.reason,
     status: 'pending' as const,
-    createdAt: new Date().toISOString(),
+    deviceCreatedAt,
+    serverTimestamp,
+    createdAt: serverTimestamp,
   };
   db.changeRequests.unshift(cr);
+  let voiceNote = null;
+  if (parsed.data.stagedVoiceNoteId || parsed.data.voiceNoteDataUrl) {
+    voiceNote = attachVoiceNoteToTarget(
+      db,
+      user,
+      'change_request',
+      cr.id,
+      {
+        stagedVoiceNoteId: parsed.data.stagedVoiceNoteId,
+        voiceNoteDataUrl: parsed.data.voiceNoteDataUrl,
+        voiceNoteFileName: parsed.data.voiceNoteFileName,
+        voiceNoteDurationSec: parsed.data.voiceNoteDurationSec,
+        clientRequestId: idemKey ? `vn-${idemKey}` : undefined,
+      },
+      nextId
+    );
+  }
+  const body = {
+    changeRequest: cr,
+    voiceNote: voiceNote ? attachSignedVoiceUrls([voiceNote], user.id)[0] : undefined,
+    serverTimestamp,
+  };
+  saveIdempotentResponse(db, user.id, idemKey, 201, body, serverTimestamp);
   saveDb();
-  res.status(201).json({ changeRequest: cr });
+  res.status(201).json(body);
 });
 
 app.post('/api/contracts/change-requests/:id/respond', requireAuth, (req: AuthedRequest, res) => {
@@ -1833,6 +2076,12 @@ app.post('/api/milestones', requireAuth, (req: AuthedRequest, res) => {
     notes: z.string().max(400).optional(),
     photoDataUrl: z.string().optional(),
     qualityGradeRecorded: z.string().max(40).optional(),
+    stagedVoiceNoteId: z.string().optional(),
+    voiceNoteDataUrl: z.string().optional(),
+    voiceNoteFileName: z.string().max(120).optional(),
+    voiceNoteDurationSec: z.number().min(0).max(125).optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -1840,10 +2089,28 @@ app.post('/api/milestones', requireAuth, (req: AuthedRequest, res) => {
     return;
   }
   const db = getDb();
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
   const user = db.users.find((u) => u.id === req.auth!.userId);
   const bc = db.buyerContracts.find((c) => c.id === parsed.data.buyerContractId);
   if (!user || !bc) {
     res.status(404).json({ error: 'Contract not found' });
+    return;
+  }
+  const isLinkedFarmer =
+    user.role === 'farmer' &&
+    db.farmerContracts.some((fc) => fc.buyerContractId === bc.id && fc.farmerId === user.farmerId);
+  if (
+    user.role !== 'admin' &&
+    bc.buyerUserId !== user.id &&
+    !(user.role === 'fpo' && user.fpoId === bc.fpoId) &&
+    !isLinkedFarmer
+  ) {
+    res.status(403).json({ error: 'Not authorized to update milestones on this contract' });
     return;
   }
   let photoUrl: string | undefined;
@@ -1855,6 +2122,8 @@ app.post('/api/milestones', requireAuth, (req: AuthedRequest, res) => {
     }
     photoUrl = saved;
   }
+  const serverTimestamp = new Date().toISOString();
+  const deviceCreatedAt = extractDeviceCreatedAt(req);
   const milestone = {
     id: nextId('ms'),
     buyerContractId: bc.id,
@@ -1867,9 +2136,28 @@ app.post('/api/milestones', requireAuth, (req: AuthedRequest, res) => {
     notes: parsed.data.notes || '',
     photoUrl,
     qualityGradeRecorded: parsed.data.qualityGradeRecorded,
-    recordedAt: new Date().toISOString(),
+    deviceCreatedAt,
+    serverTimestamp,
+    recordedAt: serverTimestamp,
   };
   db.milestones.push(milestone);
+  let voiceNote = null;
+  if (parsed.data.stagedVoiceNoteId || parsed.data.voiceNoteDataUrl) {
+    voiceNote = attachVoiceNoteToTarget(
+      db,
+      user,
+      'milestone',
+      milestone.id,
+      {
+        stagedVoiceNoteId: parsed.data.stagedVoiceNoteId,
+        voiceNoteDataUrl: parsed.data.voiceNoteDataUrl,
+        voiceNoteFileName: parsed.data.voiceNoteFileName,
+        voiceNoteDurationSec: parsed.data.voiceNoteDurationSec,
+        clientRequestId: idemKey ? `vn-${idemKey}` : undefined,
+      },
+      nextId
+    );
+  }
   if (bc.status === 'accepted') bc.status = 'active';
   if (parsed.data.stage === 'collected' || parsed.data.stage === 'in_transit') {
     recalculateFpoTrust(db, bc.fpoId, {
@@ -1889,8 +2177,14 @@ app.post('/api/milestones', requireAuth, (req: AuthedRequest, res) => {
       stage: milestone.stage,
     }, { relatedType: 'milestone', relatedId: bc.id });
   }
+  const body = {
+    milestone,
+    voiceNote: voiceNote ? attachSignedVoiceUrls([voiceNote], user.id)[0] : undefined,
+    serverTimestamp,
+  };
+  saveIdempotentResponse(db, user.id, idemKey, 201, body, serverTimestamp);
   saveDb();
-  res.status(201).json({ milestone });
+  res.status(201).json(body);
 });
 
 app.post('/api/shipments', requireAuth, async (req: AuthedRequest, res) => {
@@ -2274,7 +2568,11 @@ app.post('/api/disputes/:id/evidence', requireAuth, (req: AuthedRequest, res) =>
       )
       .max(5)
       .optional(),
+    dataUrl: z.string().min(30).optional(),
+    fileName: z.string().max(120).optional(),
     caption: z.string().max(240).optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -2283,6 +2581,12 @@ app.post('/api/disputes/:id/evidence', requireAuth, (req: AuthedRequest, res) =>
   }
   const db = getDb();
   ensureEvidenceArrays(db);
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
   const user = db.users.find((u) => u.id === req.auth!.userId);
   const dispute = db.disputes.find((d) => d.id === req.params.id);
   if (!user || !dispute) {
@@ -2323,7 +2627,11 @@ app.post('/api/disputes/:id/evidence', requireAuth, (req: AuthedRequest, res) =>
     });
   }
 
-  for (const f of parsed.data.files || []) {
+  const incomingFiles = [
+    ...(parsed.data.files || []),
+    ...(parsed.data.dataUrl ? [{ dataUrl: parsed.data.dataUrl, fileName: parsed.data.fileName }] : []),
+  ];
+  for (const f of incomingFiles) {
     if (existingCount + added.length >= 10) break;
     const saved = savePrivateEvidenceDataUrl(f.dataUrl, f.fileName);
     if (!saved) {
@@ -2384,8 +2692,10 @@ app.post('/api/disputes/:id/evidence', requireAuth, (req: AuthedRequest, res) =>
     emitToUsers(targetIds, 'dispute:updated', { disputeId: dispute.id, addedCount: added.length });
   }
 
+  const body = { evidence: attachSignedUrls(added, user.id), serverTimestamp: now };
+  saveIdempotentResponse(db, user.id, idemKey, 201, body, now);
   saveDb();
-  res.status(201).json({ evidence: attachSignedUrls(added, user.id) });
+  res.status(201).json(body);
 });
 
 app.post('/api/disputes', requireAuth, (req: AuthedRequest, res) => {
@@ -2399,6 +2709,12 @@ app.post('/api/disputes', requireAuth, (req: AuthedRequest, res) => {
       .array(z.object({ dataUrl: z.string().min(30), fileName: z.string().max(120).optional() }))
       .max(5)
       .optional(),
+    stagedVoiceNoteId: z.string().optional(),
+    voiceNoteDataUrl: z.string().optional(),
+    voiceNoteFileName: z.string().max(120).optional(),
+    voiceNoteDurationSec: z.number().min(0).max(125).optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -2407,6 +2723,13 @@ app.post('/api/disputes', requireAuth, (req: AuthedRequest, res) => {
   }
   const db = getDb();
   ensureEvidenceArrays(db);
+  ensureVoiceArrays(db);
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
   const user = db.users.find((u) => u.id === req.auth!.userId);
   const bc = db.buyerContracts.find((c) => c.id === parsed.data.buyerContractId);
   if (!user || !bc) {
@@ -2429,6 +2752,7 @@ app.post('/api/disputes', requireAuth, (req: AuthedRequest, res) => {
 
   const disputeId = nextId('disp');
   const now = new Date().toISOString();
+  const deviceCreatedAt = extractDeviceCreatedAt(req);
   const createdEvidence: typeof db.disputeEvidence = [];
 
   for (const stgId of parsed.data.stagedUploadIds || []) {
@@ -2496,11 +2820,31 @@ app.post('/api/disputes', requireAuth, (req: AuthedRequest, res) => {
     description: parsed.data.description,
     evidenceUrl: createdEvidence[0]?.filePath,
     status: 'open' as const,
+    deviceCreatedAt,
+    serverTimestamp: now,
     createdAt: now,
   };
   db.disputes.unshift(dispute);
   db.disputeEvidence.push(...createdEvidence);
   bc.status = 'disputed';
+
+  let voiceNote = null;
+  if (parsed.data.stagedVoiceNoteId || parsed.data.voiceNoteDataUrl) {
+    voiceNote = attachVoiceNoteToTarget(
+      db,
+      user,
+      'dispute',
+      dispute.id,
+      {
+        stagedVoiceNoteId: parsed.data.stagedVoiceNoteId,
+        voiceNoteDataUrl: parsed.data.voiceNoteDataUrl,
+        voiceNoteFileName: parsed.data.voiceNoteFileName,
+        voiceNoteDurationSec: parsed.data.voiceNoteDurationSec,
+        clientRequestId: idemKey ? `vn-${idemKey}` : undefined,
+      },
+      nextId
+    );
+  }
 
   pushNotification(
     db,
@@ -2524,8 +2868,201 @@ app.post('/api/disputes', requireAuth, (req: AuthedRequest, res) => {
     evidenceCount: createdEvidence.length,
   });
 
+  const body = {
+    dispute,
+    evidence: attachSignedUrls(createdEvidence, user.id),
+    voiceNote: voiceNote ? attachSignedVoiceUrls([voiceNote], user.id)[0] : undefined,
+    serverTimestamp: now,
+  };
+  saveIdempotentResponse(db, user.id, idemKey, 201, body, now);
   saveDb();
-  res.status(201).json({ dispute, evidence: attachSignedUrls(createdEvidence, user.id) });
+  res.status(201).json(body);
+});
+
+// ---------- Private Voice Notes (Browser MediaRecorder, Signed URLs + Range streaming) ----------
+app.post('/api/voice-notes/stage', requireAuth, (req: AuthedRequest, res) => {
+  const schema = z.object({
+    dataUrl: z.string().min(30),
+    fileName: z.string().max(120).optional(),
+    durationSec: z.number().min(0).max(125).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid audio payload' });
+    return;
+  }
+  const saved = savePrivateVoiceDataUrl(parsed.data.dataUrl, parsed.data.fileName);
+  if (!saved) {
+    res.status(400).json({ error: 'Voice note must be WebM, OGG, MP4/M4A, AAC, MP3, or WAV under 2.5 MB.' });
+    return;
+  }
+  const db = getDb();
+  ensureVoiceArrays(db);
+  const staged = {
+    id: nextId('vns'),
+    uploadedByUserId: req.auth!.userId,
+    filePath: saved.filePath,
+    fileName: saved.fileName,
+    fileType: saved.fileType,
+    fileSize: saved.fileSize,
+    durationSec: Number((parsed.data.durationSec || 0).toFixed(1)),
+    createdAt: new Date().toISOString(),
+  };
+  db.stagedVoiceNotes.push(staged);
+  saveDb();
+  res.status(201).json({ staged });
+});
+
+app.post('/api/voice-notes', requireAuth, (req: AuthedRequest, res) => {
+  const schema = z.object({
+    targetType: z.enum(['dispute', 'supply_entry', 'change_request', 'negotiation_offer', 'milestone']),
+    targetId: z.string().min(1),
+    stagedVoiceNoteId: z.string().optional(),
+    dataUrl: z.string().optional(),
+    fileName: z.string().max(120).optional(),
+    durationSec: z.number().min(0).max(125).optional(),
+    clientRequestId: z.string().max(140).optional(),
+    deviceCreatedAt: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid voice note request' });
+    return;
+  }
+  const db = getDb();
+  ensureVoiceArrays(db);
+  const idemKey = extractIdempotencyKey(req);
+  const cached = getIdempotentResponse(db, req.auth!.userId, idemKey);
+  if (cached) {
+    res.status(cached.status).json(cached.body);
+    return;
+  }
+  const user = db.users.find((u) => u.id === req.auth!.userId);
+  if (!user) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  if (!canUserAccessVoiceTarget(db, user, parsed.data.targetType, parsed.data.targetId)) {
+    res.status(403).json({ error: 'Not authorized to attach a voice note to this record' });
+    return;
+  }
+  const note = attachVoiceNoteToTarget(
+    db,
+    user,
+    parsed.data.targetType,
+    parsed.data.targetId,
+    {
+      stagedVoiceNoteId: parsed.data.stagedVoiceNoteId,
+      voiceNoteDataUrl: parsed.data.dataUrl,
+      voiceNoteFileName: parsed.data.fileName,
+      voiceNoteDurationSec: parsed.data.durationSec,
+      clientRequestId: idemKey || parsed.data.clientRequestId,
+    },
+    nextId
+  );
+  if (!note) {
+    res.status(400).json({ error: 'Audio file invalid or over 2.5 MB.' });
+    return;
+  }
+  const serverTimestamp = new Date().toISOString();
+  const body = { voiceNote: attachSignedVoiceUrls([note], user.id)[0], serverTimestamp };
+  saveIdempotentResponse(db, user.id, idemKey, 201, body, serverTimestamp);
+  saveDb();
+  emitToUsers(
+    db.users.filter((u) => canUserAccessVoiceNote(db, u, note)).map((u) => u.id),
+    'voice_note:updated',
+    { targetType: note.targetType, targetId: note.targetId, voiceNoteId: note.id }
+  );
+  res.status(201).json(body);
+});
+
+app.get('/api/voice-notes/target/:targetType/:targetId', requireAuth, (req: AuthedRequest, res) => {
+  const targetType = String(req.params.targetType);
+  const validTypes = ['dispute', 'supply_entry', 'change_request', 'negotiation_offer', 'milestone'];
+  if (!validTypes.includes(targetType)) {
+    res.status(400).json({ error: 'Invalid voice note target type' });
+    return;
+  }
+  const db = getDb();
+  ensureVoiceArrays(db);
+  const user = db.users.find((u) => u.id === req.auth!.userId);
+  if (!user) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  if (
+    !canUserAccessVoiceTarget(
+      db,
+      user,
+      targetType as 'dispute' | 'supply_entry' | 'change_request' | 'negotiation_offer' | 'milestone',
+      req.params.targetId
+    )
+  ) {
+    res.status(403).json({ error: 'Not authorized to access voice notes for this record' });
+    return;
+  }
+  const list = db.voiceNotes
+    .filter((vn) => vn.targetType === targetType && vn.targetId === req.params.targetId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  res.json({ voiceNotes: attachSignedVoiceUrls(list, user.id) });
+});
+
+app.get('/api/voice-notes/:id/file', (req, res) => {
+  const voiceNoteId = String(req.params.id || '');
+  const uid = String(req.query.uid || '');
+  const exp = String(req.query.exp || '');
+  const sig = String(req.query.sig || '');
+
+  if (!verifySignedVoiceToken(voiceNoteId, uid, exp, sig)) {
+    res.status(403).json({ error: 'Signed link invalid or expired' });
+    return;
+  }
+  const db = getDb();
+  ensureVoiceArrays(db);
+  const note = db.voiceNotes.find((vn) => vn.id === voiceNoteId);
+  if (!note) {
+    res.status(404).json({ error: 'Voice note not found' });
+    return;
+  }
+  const user = db.users.find((u) => u.id === uid);
+  if (!user || !canUserAccessVoiceNote(db, user, note)) {
+    res.status(403).json({ error: 'Forbidden' });
+    return;
+  }
+  const diskPath = resolveVoiceDiskPath(note.filePath);
+  if (!diskPath) {
+    res.status(404).json({ error: 'Audio file missing' });
+    return;
+  }
+
+  const stat = fs.statSync(diskPath);
+  const fileSize = stat.size;
+  const contentType = note.fileType || 'audio/webm';
+  const range = req.headers.range;
+
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'private, max-age=300');
+
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (match) {
+      const start = match[1] ? parseInt(match[1], 10) : 0;
+      const end = match[2] ? Math.min(fileSize - 1, parseInt(match[2], 10)) : fileSize - 1;
+      if (start >= fileSize || start > end) {
+        res.status(416).setHeader('Content-Range', `bytes */${fileSize}`).end();
+        return;
+      }
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+      fs.createReadStream(diskPath, { start, end }).pipe(res);
+      return;
+    }
+  }
+
+  res.setHeader('Content-Length', String(fileSize));
+  fs.createReadStream(diskPath).pipe(res);
 });
 
 app.patch('/api/disputes/:id', requireAuth, (req: AuthedRequest, res) => {

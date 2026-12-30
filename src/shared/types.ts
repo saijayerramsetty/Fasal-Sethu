@@ -314,6 +314,8 @@ export interface FarmerSupplyEntry {
   readyDate: string;
   status: 'requested' | 'declared' | 'contracted' | 'dropped';
   notes: string;
+  deviceCreatedAt?: string;
+  serverTimestamp?: string;
   updatedAt: string;
 }
 
@@ -372,6 +374,8 @@ export interface NegotiationOffer {
   expiresAt: string;
   expiryWarningSent?: boolean;
   clientRequestId?: string;
+  deviceCreatedAt?: string;
+  serverTimestamp?: string;
   createdAt: string;
 }
 
@@ -499,6 +503,8 @@ export interface ChangeRequest {
   proposedValue: string;
   reason: string;
   status: 'pending' | 'accepted' | 'rejected';
+  deviceCreatedAt?: string;
+  serverTimestamp?: string;
   createdAt: string;
 }
 
@@ -514,6 +520,8 @@ export interface Milestone {
   notes: string;
   photoUrl?: string;
   qualityGradeRecorded?: string;
+  deviceCreatedAt?: string;
+  serverTimestamp?: string;
   recordedAt: string;
 }
 
@@ -582,6 +590,8 @@ export interface Dispute {
   resolvedAgainstEntityId?: string;
   resolvedAgainstType?: TrustEntityType;
   resolutionNote?: string;
+  deviceCreatedAt?: string;
+  serverTimestamp?: string;
   createdAt: string;
 }
 
@@ -609,6 +619,43 @@ export interface StagedEvidenceUpload {
   fileName: string;
   fileType: string;
   fileSize: number;
+  createdAt: string;
+}
+
+export type VoiceNoteTargetType =
+  | 'dispute'
+  | 'supply_entry'
+  | 'change_request'
+  | 'negotiation_offer'
+  | 'milestone';
+
+export interface VoiceNote {
+  id: string;
+  targetType: VoiceNoteTargetType;
+  targetId: string;
+  uploadedByUserId: string;
+  uploadedByName: string;
+  uploadedByNameHi?: string;
+  uploadedByNameTe?: string;
+  uploadedByRole: UserRole;
+  filePath: string; // Private server storage path (never raw public URL)
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  durationSec: number;
+  clientRequestId?: string;
+  signedUrl?: string; // Generated at display time with short expiry, bound to viewer
+  createdAt: string;
+}
+
+export interface StagedVoiceNote {
+  id: string;
+  uploadedByUserId: string;
+  filePath: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  durationSec: number;
   createdAt: string;
 }
 
@@ -690,6 +737,8 @@ export interface DatabaseState {
   disputes: Dispute[];
   disputeEvidence: DisputeEvidence[];
   stagedEvidenceUploads: StagedEvidenceUpload[];
+  voiceNotes: VoiceNote[];
+  stagedVoiceNotes: StagedVoiceNote[];
   notifications: AppNotification[];
   ratings: Rating[];
   trustScores: TrustScoreRecord[];
@@ -699,6 +748,15 @@ export interface DatabaseState {
   negotiationOffers: NegotiationOffer[];
   negotiationAuditLogs: NegotiationAuditEntry[];
   smsDeliveryLog: SmsNotificationLog[];
+  idempotencyLog?: Record<
+    string,
+    {
+      status: number;
+      body: Record<string, unknown>;
+      serverTimestamp: string;
+      userId: string;
+    }
+  >;
 }
 
 export interface BuyerSummary {
@@ -739,6 +797,7 @@ export interface WorkspacePayload {
   paymentSplits: PaymentSplit[];
   disputes: Dispute[];
   disputeEvidence: DisputeEvidence[];
+  voiceNotes: VoiceNote[];
   notifications: AppNotification[];
   ratings: Rating[];
   trustScores: TrustScoreRecord[];

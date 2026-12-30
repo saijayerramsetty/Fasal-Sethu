@@ -7,6 +7,12 @@ export interface QueuedEvidenceFile {
   caption?: string;
 }
 
+export interface QueuedVoiceAttachment {
+  dataUrl: string;
+  fileName: string;
+  durationSec: number;
+}
+
 export interface QueuedDispute {
   clientRequestId: string;
   buyerContractId: string;
@@ -14,6 +20,7 @@ export interface QueuedDispute {
   category: string;
   description: string;
   evidenceFiles: QueuedEvidenceFile[];
+  voiceNote?: QueuedVoiceAttachment;
   createdAt: string;
   lastError?: string;
 }
@@ -81,6 +88,13 @@ export async function flushDisputeQueue(
               description: item.description,
               evidenceFiles: item.evidenceFiles,
               clientRequestId: item.clientRequestId,
+              ...(item.voiceNote
+                ? {
+                    voiceNoteDataUrl: item.voiceNote.dataUrl,
+                    voiceNoteFileName: item.voiceNote.fileName,
+                    voiceNoteDurationSec: item.voiceNote.durationSec,
+                  }
+                : {}),
             }),
           },
           token

@@ -5,7 +5,7 @@
       "id": "user-buyer-1",
       "email": "ananya@deccangrain.example",
       "phone": "9000111222",
-      "passwordHash": "833ddb4373bf170f4a7caff6bb8ebb82:393ee456724b71f3c4234190b7bf4a100c957a9f0a6c2993f1335b7d914cdfb6a319b575116475957f9ed1fe4f0c1bb7fcdf404fff7f3cb8ad551cff6cabedd4",
+      "passwordHash": "e5f94f61479fda04899821aa278b0ae3:f7e13cf4a9be68bd9341d6c04b27a6007d4bd1293ead5a2935d91d4791ed920ecf43937286c889e6d93cbbef427ea442c9be51d85788c6708b4566ade5a7871c",
       "fullName": "Ananya Reddy",
       "nameEn": "Ananya Reddy",
       "nameHi": "अनन्या रेड्डी",
@@ -25,13 +25,13 @@
       "verified": true,
       "completedContracts": 14,
       "trustScore": 93,
-      "createdAt": "2026-09-01T07:05:21.547Z"
+      "createdAt": "2026-09-01T17:02:27.854Z"
     },
     {
       "id": "user-buyer-2",
       "email": "rajesh@bharatfresh.example",
       "phone": "9000222333",
-      "passwordHash": "eb8c085f006fa4932e298766c4a8a808:91a7e7b27ad52ddc20c60b053c700b728fce98b85c51308e91ee072e1a6b4611d4e548b2be7786970fba9973f181b8dc1e5b3dd8567c92a3d4f08dc151e7ccac",
+      "passwordHash": "54e4e4d2db3e4ed7cb13833f623884e7:daa6da248a85d5e84f8b915946afd73f08871d929a354cffef749ae7850fc4b8a0c0e6b0f8085482514f5a37f2ff4ae957fd165ca7cb460d6bf424f50d6ddfbb",
       "fullName": "Rajesh Agarwal",
       "nameEn": "Rajesh Agarwal",
       "nameHi": "राजेश अग्रवाल",
@@ -51,13 +51,13 @@
       "verified": true,
       "completedContracts": 8,
       "trustScore": 81,
-      "createdAt": "2026-10-01T07:05:21.625Z"
+      "createdAt": "2026-10-01T17:02:27.928Z"
     },
     {
       "id": "user-buyer-3",
       "email": "rakesh@krishnaagro.example",
       "phone": "9000333444",
-      "passwordHash": "a074c8004652e5d349e0faf272a00a8f:5105755544107296ad9e2e5ad2ceaba0ad2b1bfde825ee49e762d98ad53b4338051563a2b9325c5ca4eea2d673a00fb8e44f2239b9d4ba6417796d64d6296fa1",
+      "passwordHash": "daa3bec25bf9b732303f8d9f1f7721aa:ba969270e7cd52058318bae3b636ebc99e3abb8a9684395c0e72bb5e61324e051e87593f19e65dfa1c3bfb3cba025437343766f0c056647f41bd00331060fbae",
       "fullName": "Rakesh Kulkarni",
       "nameEn": "Rakesh Kulkarni",
       "nameHi": "राकेश कुलकर्णी",
@@ -77,13 +77,13 @@
       "verified": true,
       "completedContracts": 5,
       "trustScore": 78,
-      "createdAt": "2026-10-26T07:05:21.702Z"
+      "createdAt": "2026-10-26T17:02:28.005Z"
     },
     {
       "id": "user-fpo-1",
       "email": "nalgonda@fasalsetu.example",
       "phone": "9848011223",
-      "passwordHash": "866b213368b26ec29b8326cc625377e3:bcc526f9a1d2e76b0e81e9624c8d8ea69df6a7a92abe5389ce23668abe457ff96c47b570b1cb1ecc9d4e8d8d065159ff02441849e93f5b904264258d415cd804",
+      "passwordHash": "3a5f4679bf8f6d9b7ecfbf5de0f00ced:40f45dd0b3ce8651c11425bfffc1ba3c805595c319c567851eb75378b0e2ffeb9845695533c24748ea3a95662107f5229cfa09b9fa0b91c7859b67e109b3dbee",
       "fullName": "Venkat Reddy Gaddam",
       "nameEn": "Venkat Reddy Gaddam",
       "nameHi": "वेंकट रेड्डी गद्दम",
@@ -104,13 +104,13 @@
       "verified": true,
       "completedContracts": 24,
       "trustScore": 91,
-      "createdAt": "2026-08-12T07:05:21.780Z"
+      "createdAt": "2026-08-12T17:02:28.080Z"
     },
     {
       "id": "user-fpo-2",
       "email": "guntur@fasalsetu.example",
       "phone": "9849022334",
-      "passwordHash": "48a88928a0b224a4343a2aeae2312814:29dc88f370f96ee565fe1fcaeb83f419a79d05faa5402564fc8ddf0122c5cccab350b780d230c7dfee35ce9060b025f5a04b0f4ef68f74ab1412baae2c457063",
+      "passwordHash": "6f68d98a33878d6191b57af717864a4c:b17b81549472905e13d215d1e580a0c8e5e9c7adef5ca51f48a09e375916674d850e4ac70db400a5624ead4c97800979c58202cca3860d8fd2ef8e71664f1820",
       "fullName": "Suresh Babu Konda",
       "nameEn": "Suresh Babu Konda",
       "nameHi": "सुरेश बाबू कोंडा",
@@ -131,13 +131,13 @@
       "verified": true,
       "completedContracts": 19,
       "trustScore": 83,
-      "createdAt": "2026-09-06T07:05:21.857Z"
+      "createdAt": "2026-09-06T17:02:28.174Z"
     },
     {
       "id": "user-fpo-3",
       "email": "warangal@fasalsetu.example",
       "phone": "9866033445",
-      "passwordHash": "74e60c9c64dd9fac80d5b26fce2dd0e1:e16839ddf4e7f91e40dfa3f3e5a45b34546ab312ad09f3ab113dc67d3e913bea3c74f0a45ed34579d296d673b475200a0bd90f2b0d557c3fe8e640ae358f8f06",
+      "passwordHash": "d7a7eca640a3f622c059bf2f8aa875d4:22276c749987a8b6668463352c68e4fbe9a7324d936716db09d75d1ae650e06387a89a43a38d506346fdad952990b78784279cd88257d1919f674e1c7abf9f49",
       "fullName": "Anil Kumar Mekala",
       "nameEn": "Anil Kumar Mekala",
       "nameHi": "अनिल कुमार मेकला",
@@ -158,13 +158,13 @@
       "verified": true,
       "completedContracts": 11,
       "trustScore": 76,
-      "createdAt": "2026-10-06T07:05:21.937Z"
+      "createdAt": "2026-10-06T17:02:28.248Z"
     },
     {
       "id": "user-farmer-1",
       "email": "srinivas.farmer@fasalsetu.example",
       "phone": "9912000101",
-      "passwordHash": "b223b20331e457c40e96ce4b56512419:88d43d8cbfb9399f87d8ffe20746a71520702873733f7e1060bd68e02b2c06014e5c6ef2ce236f5994845079a4ebb96d959e749537dae6016b1afa68b0f28928",
+      "passwordHash": "c5dc7d0c70cca4399f3fff925ae89c63:fab4b2f1657b1657db1fcb506363e6e6c0a749ac4cbde891c795fe6d1cc2792357bb4035d6b60d2246ced60488edc549ef625842c2c1f2539453c1014643c37d",
       "fullName": "Srinivas Reddy Talla",
       "nameEn": "Srinivas Reddy Talla",
       "nameHi": "श्रीनिवास रेड्डी तल्ला",
@@ -190,13 +190,13 @@
       "verified": true,
       "completedContracts": 6,
       "trustScore": 92,
-      "createdAt": "2026-09-16T07:05:22.017Z"
+      "createdAt": "2026-09-16T17:02:28.320Z"
     },
     {
       "id": "user-farmer-2",
       "email": "lakshmi.farmer@fasalsetu.example",
       "phone": "9912000102",
-      "passwordHash": "61c251f13ad72f2a16d7604285398a99:d97680878b8ba944cca8679dbcb8145321dac26ddbde6519c920a062009882c4d294babdf92a8a04aa06744f9f341c3a1cbfe815d6f955654ce2ed4600a983fc",
+      "passwordHash": "5f4bab4e3d9b9675031e50397edc7afe:fb2b99b62299ae241faa095b90f239c7cd3eb1e39e6ede3bba68a44e4def6600718e7f7f797eaaf99eec119aa700f58635fc912fbd0ff3d3134d28ea38a3acb3",
       "fullName": "Lakshmi Naramma B.",
       "nameEn": "Lakshmi Naramma B.",
       "nameHi": "लक्ष्मी नरम्मा बी.",
@@ -221,13 +221,13 @@
       "verified": true,
       "completedContracts": 4,
       "trustScore": 81,
-      "createdAt": "2026-09-26T07:05:22.092Z"
+      "createdAt": "2026-09-26T17:02:28.393Z"
     },
     {
       "id": "user-farmer-3",
       "email": "venkatesh.farmer@fasalsetu.example",
       "phone": "9912000103",
-      "passwordHash": "20f853b6fedf9ee23e8b44137f7be56b:ae75dc984183b53889e7b7af897e22acbb0fd5e167c5bfbe150d5effefc7162e5923bcad81463918d45fc11a7bb645839247eac77f3523a1509b9db57e4c8859",
+      "passwordHash": "3f0fb4ba46da265f0c519553c1b93d9b:2031ec499d24c1eea3bfebdd14f556f8dc6639765fd29ee34e89b186dc947fc7ef14bf7877b8b89b38177099fe7782fb99f467a266470e06abbfa9af0e3a364f",
       "fullName": "Venkatesh Goud",
       "nameEn": "Venkatesh Goud",
       "nameHi": "वेंकटेश गौड़",
@@ -252,13 +252,13 @@
       "verified": true,
       "completedContracts": 3,
       "trustScore": 66,
-      "createdAt": "2026-10-03T07:05:22.171Z"
+      "createdAt": "2026-10-03T17:02:28.458Z"
     },
     {
       "id": "user-farmer-4",
       "email": "padma.farmer@fasalsetu.example",
       "phone": "9912000104",
-      "passwordHash": "01e8535cc887ea8a0ae2661e4186842d:8be6b53f08db81ed65d91e3dda8a430a3ed064502f31e00d4257ff30e5c0d4655a5851953c68b2a7f8d9ed8b871028113e8a28c81d62af63b1e89a3f57a79ea2",
+      "passwordHash": "c8dbfff45693e0d7d734ae242bb2e3ca:acc45855878843dda402c0c448c184143f2895ef5f9bd458eb36dd011d2901870031b09e081c348221a8fc833a720907ab75791afdcece993a80db50928b44d0",
       "fullName": "Padma Devi K.",
       "nameEn": "Padma Devi K.",
       "nameHi": "पद्मा देवी के.",
@@ -283,13 +283,13 @@
       "verified": true,
       "completedContracts": 5,
       "trustScore": 89,
-      "createdAt": "2026-10-11T07:05:22.248Z"
+      "createdAt": "2026-10-11T17:02:28.529Z"
     },
     {
       "id": "user-farmer-5",
       "email": "mallikarjun.farmer@fasalsetu.example",
       "phone": "9912000105",
-      "passwordHash": "b076d167be686d609e9d1336c4be24d9:313a0c401369a05945649c2c455a55579093b92871921d7902a9b55ae2efe236340d26c3a9ca5a444f7b39a5ff06404b44af2048ef5e3f50c48e0cb4852fddfe",
+      "passwordHash": "ee007d5c2f825b6302bd4af2882c6efc:1c2f49b902d73437344168121940c69aa930224400b9653a0673c2ca25d9ff0fc546d5e49369d523dfa6373991697e94774a26cd64acd166078fb1bf821bdaf2",
       "fullName": "Mallikarjun Rao",
       "nameEn": "Mallikarjun Rao",
       "nameHi": "मल्लिकार्जुन राव",
@@ -314,13 +314,13 @@
       "verified": true,
       "completedContracts": 1,
       "trustScore": 82,
-      "createdAt": "2026-11-20T07:05:22.329Z"
+      "createdAt": "2026-11-20T17:02:28.603Z"
     },
     {
       "id": "user-admin",
       "email": "admin@fasalsetu.example",
       "phone": "9000999000",
-      "passwordHash": "9ad21c9d601f7132869f2b4b378f2ec9:1fee860ecffc5dd7380255c92cc6a126b86e34d82a35cc9604ba6a91bc8878f438e8a729bb256bc1e6821f621f7b2984cf200f9000413f6b413edd81761bf6dd",
+      "passwordHash": "0829ec9074bb6f6e9dd14799270a5252:25cdc02b3c242f7a39e0272059bd2224ef3e41cecbfd703d08eff9a180d2d8530e5ef560b853dbecd3c6bde0792f0771c8f709df5b42713b9bc66b00cc6cbf63",
       "fullName": "Meera Nair",
       "nameEn": "Meera Nair",
       "nameHi": "मीरा नायर",
@@ -340,7 +340,7 @@
       "verified": true,
       "completedContracts": 0,
       "trustScore": 100,
-      "createdAt": "2026-07-23T07:05:22.407Z"
+      "createdAt": "2026-07-23T17:02:28.678Z"
     }
   ],
   "fpos": [
@@ -953,7 +953,7 @@
         "fpo-guntur"
       ],
       "status": "fulfilled",
-      "createdAt": "2026-12-12T07:05:22.407Z"
+      "createdAt": "2026-12-12T17:02:28.678Z"
     },
     {
       "id": "dem-chilli-40",
@@ -982,7 +982,7 @@
         "fpo-guntur"
       ],
       "status": "partially_filled",
-      "createdAt": "2026-12-20T07:05:22.407Z"
+      "createdAt": "2026-12-20T17:02:28.678Z"
     },
     {
       "id": "dem-tomato-30",
@@ -1011,7 +1011,7 @@
         "fpo-nalgonda"
       ],
       "status": "open",
-      "createdAt": "2026-12-26T07:05:22.407Z"
+      "createdAt": "2026-12-26T17:02:28.678Z"
     },
     {
       "id": "dem-wheat-25",
@@ -1037,7 +1037,7 @@
       "bidDeadline": "2026-12-14",
       "notes": "Clean golden grain, zero weevil damage.",
       "status": "fulfilled",
-      "createdAt": "2026-11-25T07:05:22.407Z"
+      "createdAt": "2026-11-25T17:02:28.678Z"
     },
     {
       "id": "dem-onion-35",
@@ -1067,7 +1067,7 @@
         "fpo-nalgonda"
       ],
       "status": "partially_filled",
-      "createdAt": "2026-12-24T07:05:22.407Z"
+      "createdAt": "2026-12-24T17:02:28.678Z"
     }
   ],
   "supplyEntries": [
@@ -1082,7 +1082,7 @@
       "readyDate": "2027-01-03",
       "status": "contracted",
       "notes": "Harvested and dried at Miryalaguda yard.",
-      "updatedAt": "2026-12-16T07:05:22.407Z"
+      "updatedAt": "2026-12-16T17:02:28.678Z"
     },
     {
       "id": "sup-2",
@@ -1095,7 +1095,7 @@
       "readyDate": "2027-01-04",
       "status": "contracted",
       "notes": "Moisture verified at 13.2%.",
-      "updatedAt": "2026-12-16T07:05:22.407Z"
+      "updatedAt": "2026-12-16T17:02:28.678Z"
     },
     {
       "id": "sup-3",
@@ -1108,7 +1108,7 @@
       "readyDate": "2027-01-04",
       "status": "contracted",
       "notes": "Packed in 120 gunny bags.",
-      "updatedAt": "2026-12-17T07:05:22.407Z"
+      "updatedAt": "2026-12-17T17:02:28.678Z"
     },
     {
       "id": "sup-4",
@@ -1121,7 +1121,7 @@
       "readyDate": "2027-01-05",
       "status": "contracted",
       "notes": "Ready for morning pickup.",
-      "updatedAt": "2026-12-17T07:05:22.407Z"
+      "updatedAt": "2026-12-17T17:02:28.678Z"
     },
     {
       "id": "sup-5",
@@ -1134,7 +1134,7 @@
       "readyDate": "2027-01-05",
       "status": "contracted",
       "notes": "Stored at village shed.",
-      "updatedAt": "2026-12-17T07:05:22.407Z"
+      "updatedAt": "2026-12-17T17:02:28.678Z"
     },
     {
       "id": "sup-6",
@@ -1147,7 +1147,7 @@
       "readyDate": "2027-01-06",
       "status": "contracted",
       "notes": "BPT 5204 clean stock.",
-      "updatedAt": "2026-12-19T07:05:22.407Z"
+      "updatedAt": "2026-12-19T17:02:28.678Z"
     },
     {
       "id": "sup-7",
@@ -1160,7 +1160,7 @@
       "readyDate": "2027-01-07",
       "status": "contracted",
       "notes": "Ready for grading.",
-      "updatedAt": "2026-12-19T07:05:22.407Z"
+      "updatedAt": "2026-12-19T17:02:28.678Z"
     },
     {
       "id": "sup-8",
@@ -1173,7 +1173,7 @@
       "readyDate": "2027-01-07",
       "status": "contracted",
       "notes": "Single-variety lot.",
-      "updatedAt": "2026-12-19T07:05:22.407Z"
+      "updatedAt": "2026-12-19T17:02:28.678Z"
     },
     {
       "id": "sup-9",
@@ -1186,7 +1186,7 @@
       "readyDate": "2027-01-08",
       "status": "declared",
       "notes": "Two staggered picks possible.",
-      "updatedAt": "2026-12-28T07:05:22.407Z"
+      "updatedAt": "2026-12-28T17:02:28.678Z"
     },
     {
       "id": "sup-10",
@@ -1199,7 +1199,7 @@
       "readyDate": "2027-01-09",
       "status": "declared",
       "notes": "Crates needed 1 day early.",
-      "updatedAt": "2026-12-29T07:05:22.407Z"
+      "updatedAt": "2026-12-29T17:02:28.678Z"
     },
     {
       "id": "sup-11",
@@ -1212,7 +1212,7 @@
       "readyDate": "2027-01-09",
       "status": "requested",
       "notes": "Waiting for farmer declaration.",
-      "updatedAt": "2026-12-29T07:05:22.407Z"
+      "updatedAt": "2026-12-29T17:02:28.678Z"
     },
     {
       "id": "sup-12",
@@ -1225,7 +1225,7 @@
       "readyDate": "2027-01-15",
       "status": "contracted",
       "notes": "Dry bulbs ready in mesh sacks.",
-      "updatedAt": "2026-12-26T07:05:22.407Z"
+      "updatedAt": "2026-12-26T17:02:28.678Z"
     },
     {
       "id": "sup-13",
@@ -1238,7 +1238,7 @@
       "readyDate": "2027-01-16",
       "status": "contracted",
       "notes": "Cured stock ready.",
-      "updatedAt": "2026-12-26T07:05:22.407Z"
+      "updatedAt": "2026-12-26T17:02:28.678Z"
     },
     {
       "id": "sup-14",
@@ -1251,7 +1251,7 @@
       "readyDate": "2027-01-13",
       "status": "contracted",
       "notes": "Sun-dried Teja lots.",
-      "updatedAt": "2026-12-24T07:05:22.407Z"
+      "updatedAt": "2026-12-24T17:02:28.678Z"
     },
     {
       "id": "sup-15",
@@ -1264,7 +1264,7 @@
       "readyDate": "2027-01-14",
       "status": "contracted",
       "notes": "Lab sample ready.",
-      "updatedAt": "2026-12-24T07:05:22.407Z"
+      "updatedAt": "2026-12-24T17:02:28.678Z"
     }
   ],
   "bids": [
@@ -1281,8 +1281,8 @@
       "notes": "30 tonnes fully backed by 5 member farmers with clean moisture reports.",
       "status": "accepted",
       "buyerContractId": "bc-rice-nalgonda",
-      "createdAt": "2026-12-17T07:05:22.408Z",
-      "negotiationId": "neg-53360982",
+      "createdAt": "2026-12-17T17:02:28.679Z",
+      "negotiationId": "neg-22a4fa05",
       "deliveryDate": "2027-01-13"
     },
     {
@@ -1298,8 +1298,8 @@
       "notes": "Completing the remaining 20 tonnes for immediate harvest pickup.",
       "status": "accepted",
       "buyerContractId": "bc-rice-guntur",
-      "createdAt": "2026-12-21T07:05:22.408Z",
-      "negotiationId": "neg-35ce0e02",
+      "createdAt": "2026-12-21T17:02:28.679Z",
+      "negotiationId": "neg-fb01baa0",
       "deliveryDate": "2027-01-13"
     },
     {
@@ -1315,8 +1315,8 @@
       "notes": "Export-grade Teja S-17 lots ready for inspection.",
       "status": "accepted",
       "buyerContractId": "bc-chilli-guntur",
-      "createdAt": "2026-12-24T07:05:22.408Z",
-      "negotiationId": "neg-e35fabdf",
+      "createdAt": "2026-12-24T17:02:28.679Z",
+      "negotiationId": "neg-66baa521",
       "deliveryDate": "2027-01-21"
     },
     {
@@ -1331,8 +1331,8 @@
       "locationTe": "వరంగల్, తెలంగాణ",
       "notes": "Morning harvest dispatch within 4 hours of pickup.",
       "status": "submitted",
-      "createdAt": "2026-12-29T07:05:22.408Z",
-      "negotiationId": "neg-76abc920",
+      "createdAt": "2026-12-29T17:02:28.679Z",
+      "negotiationId": "neg-55b02d1c",
       "deliveryDate": "2027-01-11"
     },
     {
@@ -1348,8 +1348,8 @@
       "notes": "Ready for dispatch to Khammam Agro Park.",
       "status": "accepted",
       "buyerContractId": "bc-onion-khammam",
-      "createdAt": "2026-12-25T07:05:22.408Z",
-      "negotiationId": "neg-c81b08d3",
+      "createdAt": "2026-12-25T17:02:28.679Z",
+      "negotiationId": "neg-e49de86a",
       "deliveryDate": "2027-01-25"
     }
   ],
@@ -1376,11 +1376,11 @@
       "penaltyDelayPerDayPct": 0.5,
       "qualityPenaltyPct": 2,
       "status": "active",
-      "buyerAcceptedAt": "2026-12-18T07:05:22.407Z",
-      "fpoAcceptedAt": "2026-12-18T07:05:22.407Z",
+      "buyerAcceptedAt": "2026-12-18T17:02:28.678Z",
+      "fpoAcceptedAt": "2026-12-18T17:02:28.678Z",
       "version": 2,
       "notes": "Moisture below 14%. Weighbridge slip mandatory at Nacharam gate.",
-      "createdAt": "2026-12-17T07:05:22.407Z"
+      "createdAt": "2026-12-17T17:02:28.678Z"
     },
     {
       "id": "bc-rice-guntur",
@@ -1404,10 +1404,10 @@
       "penaltyDelayPerDayPct": 0.5,
       "qualityPenaltyPct": 2,
       "status": "sent",
-      "fpoAcceptedAt": "2026-12-22T07:05:22.407Z",
+      "fpoAcceptedAt": "2026-12-22T17:02:28.679Z",
       "version": 1,
       "notes": "Second tranche fulfilling the remaining 20 tonnes of DEM-2026-001.",
-      "createdAt": "2026-12-21T07:05:22.407Z"
+      "createdAt": "2026-12-21T17:02:28.679Z"
     },
     {
       "id": "bc-chilli-guntur",
@@ -1431,11 +1431,11 @@
       "penaltyDelayPerDayPct": 0.5,
       "qualityPenaltyPct": 2.5,
       "status": "accepted",
-      "buyerAcceptedAt": "2026-12-25T07:05:22.407Z",
-      "fpoAcceptedAt": "2026-12-25T07:05:22.407Z",
+      "buyerAcceptedAt": "2026-12-25T17:02:28.679Z",
+      "fpoAcceptedAt": "2026-12-25T17:02:28.679Z",
       "version": 1,
       "notes": "Partial commitment of 18t out of 40t.",
-      "createdAt": "2026-12-24T07:05:22.407Z"
+      "createdAt": "2026-12-24T17:02:28.679Z"
     },
     {
       "id": "bc-wheat-warangal",
@@ -1459,11 +1459,11 @@
       "penaltyDelayPerDayPct": 0.5,
       "qualityPenaltyPct": 2,
       "status": "completed",
-      "buyerAcceptedAt": "2026-12-06T07:05:22.407Z",
-      "fpoAcceptedAt": "2026-12-06T07:05:22.407Z",
+      "buyerAcceptedAt": "2026-12-06T17:02:28.679Z",
+      "fpoAcceptedAt": "2026-12-06T17:02:28.679Z",
       "version": 1,
       "notes": "Completed on time with zero moisture penalty.",
-      "createdAt": "2026-12-05T07:05:22.407Z"
+      "createdAt": "2026-12-05T17:02:28.679Z"
     },
     {
       "id": "bc-onion-khammam",
@@ -1487,11 +1487,11 @@
       "penaltyDelayPerDayPct": 0.5,
       "qualityPenaltyPct": 2,
       "status": "active",
-      "buyerAcceptedAt": "2026-12-26T07:05:22.407Z",
-      "fpoAcceptedAt": "2026-12-26T07:05:22.407Z",
+      "buyerAcceptedAt": "2026-12-26T17:02:28.679Z",
+      "fpoAcceptedAt": "2026-12-26T17:02:28.679Z",
       "version": 1,
       "notes": "Mesh-bagged dry red onion lot for regional distribution.",
-      "createdAt": "2026-12-25T07:05:22.407Z"
+      "createdAt": "2026-12-25T17:02:28.679Z"
     }
   ],
   "farmerContracts": [
@@ -1519,9 +1519,9 @@
       "penaltyNoteHi": "3 दिन से अधिक देरी या 14% से अधिक नमी पर 2% तक कटौती हो सकती है।",
       "penaltyNoteTe": "3 రోజుల కంటే ఆలస్యం లేదా 14% మించి తేమ ఉంటే 2% వరకు తగ్గింపు ఉండవచ్చు.",
       "status": "active",
-      "farmerAcceptedAt": "2026-12-19T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-19T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-17T07:05:22.407Z"
+      "createdAt": "2026-12-17T17:02:28.679Z"
     },
     {
       "id": "fc-101-2",
@@ -1548,7 +1548,7 @@
       "penaltyNoteTe": "3 రోజుల కంటే ఆలస్యం లేదా 14% మించి తేమ ఉంటే 2% వరకు తగ్గింపు ఉండవచ్చు.",
       "status": "sent",
       "version": 1,
-      "createdAt": "2026-12-17T07:05:22.407Z"
+      "createdAt": "2026-12-17T17:02:28.679Z"
     },
     {
       "id": "fc-101-3",
@@ -1574,9 +1574,9 @@
       "penaltyNoteHi": "3 दिन से अधिक देरी या 14% से अधिक नमी पर 2% तक कटौती हो सकती है।",
       "penaltyNoteTe": "3 రోజుల కంటే ఆలస్యం లేదా 14% మించి తేమ ఉంటే 2% వరకు తగ్గింపు ఉండవచ్చు.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-20T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-20T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-17T07:05:22.407Z"
+      "createdAt": "2026-12-17T17:02:28.679Z"
     },
     {
       "id": "fc-101-4",
@@ -1602,9 +1602,9 @@
       "penaltyNoteHi": "3 दिन से अधिक देरी या 14% से अधिक नमी पर 2% तक कटौती हो सकती है।",
       "penaltyNoteTe": "3 రోజుల కంటే ఆలస్యం లేదా 14% మించి తేమ ఉంటే 2% వరకు తగ్గింపు ఉండవచ్చు.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-21T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-21T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-17T07:05:22.407Z"
+      "createdAt": "2026-12-17T17:02:28.679Z"
     },
     {
       "id": "fc-101-5",
@@ -1630,9 +1630,9 @@
       "penaltyNoteHi": "3 दिन से अधिक देरी या 14% से अधिक नमी पर 2% तक कटौती हो सकती है।",
       "penaltyNoteTe": "3 రోజుల కంటే ఆలస్యం లేదా 14% మించి తేమ ఉంటే 2% వరకు తగ్గింపు ఉండవచ్చు.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-21T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-21T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-17T07:05:22.407Z"
+      "createdAt": "2026-12-17T17:02:28.679Z"
     },
     {
       "id": "fc-102-1",
@@ -1658,9 +1658,9 @@
       "penaltyNoteHi": "मानक ग्रेड A गुणवत्ता आवश्यक।",
       "penaltyNoteTe": "ప్రామాణిక గ్రేడ్ A నాణ్యత అవసరం.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-21T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-21T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-20T07:05:22.407Z"
+      "createdAt": "2026-12-20T17:02:28.679Z"
     },
     {
       "id": "fc-102-2",
@@ -1686,9 +1686,9 @@
       "penaltyNoteHi": "मानक ग्रेड A गुणवत्ता आवश्यक।",
       "penaltyNoteTe": "ప్రామాణిక గ్రేడ్ A నాణ్యత అవసరం.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-22T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-22T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-20T07:05:22.407Z"
+      "createdAt": "2026-12-20T17:02:28.679Z"
     },
     {
       "id": "fc-102-3",
@@ -1714,9 +1714,9 @@
       "penaltyNoteHi": "मानक ग्रेड A गुणवत्ता आवश्यक।",
       "penaltyNoteTe": "ప్రామాణిక గ్రేడ్ A నాణ్యత అవసరం.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-22T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-22T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-20T07:05:22.407Z"
+      "createdAt": "2026-12-20T17:02:28.679Z"
     },
     {
       "id": "fc-103-1",
@@ -1742,9 +1742,9 @@
       "penaltyNoteHi": "डंठल-रहित निर्यात नमी सीमा < 10%।",
       "penaltyNoteTe": "కాడలు లేని ఎగుమతి తేమ పరిమితి < 10%.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-25T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-25T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-24T07:05:22.407Z"
+      "createdAt": "2026-12-24T17:02:28.679Z"
     },
     {
       "id": "fc-103-2",
@@ -1770,9 +1770,9 @@
       "penaltyNoteHi": "डंठल-रहित निर्यात नमी सीमा < 10%।",
       "penaltyNoteTe": "కాడలు లేని ఎగుమతి తేమ పరిమితి < 10%.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-25T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-25T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-24T07:05:22.407Z"
+      "createdAt": "2026-12-24T17:02:28.679Z"
     },
     {
       "id": "fc-108-1",
@@ -1798,9 +1798,9 @@
       "penaltyNoteHi": "अच्छी तरह सुखाया गया प्याज 45–65mm।",
       "penaltyNoteTe": "బాగా ఆరబెట్టిన ఉల్లిపాయలు 45–65mm.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-26T07:05:22.407Z",
+      "farmerAcceptedAt": "2026-12-26T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-25T07:05:22.407Z"
+      "createdAt": "2026-12-25T17:02:28.679Z"
     },
     {
       "id": "fc-108-2",
@@ -1826,9 +1826,9 @@
       "penaltyNoteHi": "अच्छी तरह सुखाया गया प्याज 45–65mm।",
       "penaltyNoteTe": "బాగా ఆరబెట్టిన ఉల్లిపాయలు 45–65mm.",
       "status": "accepted",
-      "farmerAcceptedAt": "2026-12-26T07:05:22.408Z",
+      "farmerAcceptedAt": "2026-12-26T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-25T07:05:22.408Z"
+      "createdAt": "2026-12-25T17:02:28.679Z"
     },
     {
       "id": "fc-094-1",
@@ -1854,9 +1854,9 @@
       "penaltyNoteHi": "ग्रेड A स्वीकृति के साथ पूर्ण।",
       "penaltyNoteTe": "గ్రేడ్ A ఆమోదంతో పూర్తైంది.",
       "status": "completed",
-      "farmerAcceptedAt": "2026-12-07T07:05:22.408Z",
+      "farmerAcceptedAt": "2026-12-07T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-05T07:05:22.408Z"
+      "createdAt": "2026-12-05T17:02:28.679Z"
     },
     {
       "id": "fc-094-2",
@@ -1882,9 +1882,9 @@
       "penaltyNoteHi": "ग्रेड A स्वीकृति के साथ पूर्ण।",
       "penaltyNoteTe": "గ్రేడ్ A ఆమోదంతో పూర్తైంది.",
       "status": "completed",
-      "farmerAcceptedAt": "2026-12-07T07:05:22.408Z",
+      "farmerAcceptedAt": "2026-12-07T17:02:28.679Z",
       "version": 1,
-      "createdAt": "2026-12-05T07:05:22.408Z"
+      "createdAt": "2026-12-05T17:02:28.679Z"
     }
   ],
   "contractVersions": [
@@ -1909,7 +1909,7 @@
         "fpoMarginPercent": 4,
         "grade": "Grade A"
       },
-      "createdAt": "2026-12-17T07:05:22.408Z"
+      "createdAt": "2026-12-17T17:02:28.679Z"
     },
     {
       "id": "cv-2",
@@ -1931,7 +1931,7 @@
         "fpoMarginPercent": 4,
         "status": "active"
       },
-      "createdAt": "2026-12-18T07:05:22.408Z"
+      "createdAt": "2026-12-18T17:02:28.679Z"
     }
   ],
   "changeRequests": [
@@ -1949,7 +1949,7 @@
       "proposedValue": "07:00 AM",
       "reason": "Prefer loading before midday heat at Suryapet Road shed.",
       "status": "pending",
-      "createdAt": "2026-12-29T07:05:22.408Z"
+      "createdAt": "2026-12-29T17:02:28.679Z"
     }
   ],
   "milestones": [
@@ -1963,7 +1963,7 @@
       "updatedByNameTe": "అనన్య రెడ్డి",
       "updatedByRole": "buyer",
       "notes": "Both buyer and Nalgonda FPO signed digitally via OTP.",
-      "recordedAt": "2026-12-18T07:05:22.408Z"
+      "recordedAt": "2026-12-18T17:02:28.679Z"
     },
     {
       "id": "ms-2",
@@ -1976,7 +1976,7 @@
       "updatedByRole": "farmer",
       "notes": "Standing paddy ready across all 5 member plots in Miryalaguda belt.",
       "photoUrl": "/src/assets/images/hero_rice_harvest_1797655895008.jpg",
-      "recordedAt": "2026-12-21T07:05:22.408Z"
+      "recordedAt": "2026-12-21T17:02:28.679Z"
     },
     {
       "id": "ms-3",
@@ -1989,7 +1989,7 @@
       "updatedByRole": "farmer",
       "notes": "Harvesting completed; grain sun-dried to 13.4% moisture.",
       "photoUrl": "/src/assets/images/rice_grain_closeup_1797655898613.jpg",
-      "recordedAt": "2026-12-24T07:05:22.408Z"
+      "recordedAt": "2026-12-24T17:02:28.679Z"
     },
     {
       "id": "ms-4",
@@ -2003,7 +2003,7 @@
       "notes": "Verified Grade A, broken grain < 2%, moisture 13.3%.",
       "photoUrl": "/src/assets/images/fpo_grain_inspection_1797655896312.jpg",
       "qualityGradeRecorded": "Grade A",
-      "recordedAt": "2026-12-26T07:05:22.408Z"
+      "recordedAt": "2026-12-26T17:02:28.679Z"
     },
     {
       "id": "ms-5",
@@ -2016,7 +2016,7 @@
       "updatedByRole": "fpo",
       "notes": "600 jute bags (30.08 t net) weighed at Miryalaguda FPO centre.",
       "photoUrl": "/src/assets/images/fpo_grain_inspection_1797655896312.jpg",
-      "recordedAt": "2026-12-28T07:05:22.408Z"
+      "recordedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "id": "ms-6",
@@ -2029,7 +2029,7 @@
       "updatedByRole": "fpo",
       "notes": "Truck TS-05-UB-4821 en route to Nacharam Mill Hub via NH-65.",
       "photoUrl": "/src/assets/images/weighbridge_dispatch_1797655897556.jpg",
-      "recordedAt": "2026-12-29T07:05:22.408Z"
+      "recordedAt": "2026-12-29T17:02:28.679Z"
     },
     {
       "id": "ms-w1",
@@ -2041,7 +2041,7 @@
       "updatedByNameTe": "రాజేష్ అగర్వాల్",
       "updatedByRole": "buyer",
       "notes": "Contract signed for 25t Lokwan Sharbati.",
-      "recordedAt": "2026-12-06T07:05:22.408Z"
+      "recordedAt": "2026-12-06T17:02:28.679Z"
     },
     {
       "id": "ms-w2",
@@ -2054,7 +2054,7 @@
       "updatedByRole": "buyer",
       "notes": "25t received and cleared at Autonagar Silo.",
       "qualityGradeRecorded": "Grade A",
-      "recordedAt": "2026-12-25T07:05:22.408Z"
+      "recordedAt": "2026-12-25T17:02:28.679Z"
     },
     {
       "id": "ms-o1",
@@ -2066,7 +2066,7 @@
       "updatedByNameTe": "రాకేష్ కులకర్ణి",
       "updatedByRole": "buyer",
       "notes": "Escrow funded for 18t Nasik Red N-53.",
-      "recordedAt": "2026-12-26T07:05:22.408Z"
+      "recordedAt": "2026-12-26T17:02:28.679Z"
     }
   ],
   "shipments": [
@@ -2088,7 +2088,7 @@
       "weighbridgeSlipUrl": "/src/assets/images/weighbridge_dispatch_1797655897556.jpg",
       "qualityGrade": "Grade A",
       "moisturePercent": 13.3,
-      "updatedAt": "2026-12-29T07:05:22.408Z"
+      "updatedAt": "2026-12-29T17:02:28.679Z"
     }
   ],
   "payments": [
@@ -2100,7 +2100,7 @@
       "fpoMarginTotal": 38400,
       "platformFeeTotal": 14400,
       "escrowStatus": "funded",
-      "fundedAt": "2026-12-19T07:05:22.408Z",
+      "fundedAt": "2026-12-19T17:02:28.679Z",
       "receiptRef": "FS-ESC-2026-101"
     },
     {
@@ -2131,8 +2131,8 @@
       "fpoMarginTotal": 27500,
       "platformFeeTotal": 10312,
       "escrowStatus": "released",
-      "fundedAt": "2026-12-08T07:05:22.408Z",
-      "releasedAt": "2026-12-26T07:05:22.408Z",
+      "fundedAt": "2026-12-08T17:02:28.679Z",
+      "releasedAt": "2026-12-26T17:02:28.679Z",
       "receiptRef": "FS-ESC-2026-094"
     },
     {
@@ -2143,7 +2143,7 @@
       "fpoMarginTotal": 16704,
       "platformFeeTotal": 6264,
       "escrowStatus": "funded",
-      "fundedAt": "2026-12-27T07:05:22.408Z",
+      "fundedAt": "2026-12-27T17:02:28.679Z",
       "receiptRef": "FS-ESC-2026-108"
     }
   ],
@@ -2250,7 +2250,7 @@
       "amount": 389813,
       "advancePaid": 65000,
       "status": "paid",
-      "paidAt": "2026-12-26T07:05:22.408Z"
+      "paidAt": "2026-12-26T17:02:28.679Z"
     },
     {
       "id": "ps-094-2",
@@ -2264,7 +2264,7 @@
       "amount": 259875,
       "advancePaid": 45000,
       "status": "paid",
-      "paidAt": "2026-12-26T07:05:22.408Z"
+      "paidAt": "2026-12-26T17:02:28.679Z"
     },
     {
       "id": "ps-094-fpo",
@@ -2278,7 +2278,7 @@
       "amount": 27500,
       "advancePaid": 0,
       "status": "paid",
-      "paidAt": "2026-12-26T07:05:22.408Z"
+      "paidAt": "2026-12-26T17:02:28.679Z"
     },
     {
       "id": "ps-094-plat",
@@ -2291,7 +2291,7 @@
       "amount": 10312,
       "advancePaid": 0,
       "status": "paid",
-      "paidAt": "2026-12-26T07:05:22.408Z"
+      "paidAt": "2026-12-26T17:02:28.679Z"
     },
     {
       "id": "ps-108-1",
@@ -2333,7 +2333,7 @@
       "description": "Requested 2-day buffer on cold terminal slot due to unseasonal rain delaying sun-drying at Narasaraopet.",
       "evidenceUrl": "/src/assets/images/crop_harvest_tomato_1797655896510.jpg",
       "status": "in_review",
-      "createdAt": "2026-12-28T07:05:22.408Z"
+      "createdAt": "2026-12-28T17:02:28.679Z"
     }
   ],
   "notifications": [
@@ -2346,7 +2346,7 @@
         "stage": "in_transit"
       },
       "read": false,
-      "createdAt": "2026-12-29T07:05:22.408Z"
+      "createdAt": "2026-12-29T17:02:28.679Z"
     },
     {
       "id": "not-2",
@@ -2358,7 +2358,7 @@
         "qty": 12
       },
       "read": false,
-      "createdAt": "2026-12-29T07:05:22.408Z"
+      "createdAt": "2026-12-29T17:02:28.679Z"
     },
     {
       "id": "not-3",
@@ -2369,7 +2369,7 @@
         "amount": 417600
       },
       "read": false,
-      "createdAt": "2026-12-27T07:05:22.408Z"
+      "createdAt": "2026-12-27T17:02:28.679Z"
     },
     {
       "id": "not-4",
@@ -2380,7 +2380,7 @@
         "amount": 960000
       },
       "read": false,
-      "createdAt": "2026-12-19T07:05:22.408Z"
+      "createdAt": "2026-12-19T17:02:28.679Z"
     },
     {
       "id": "not-5",
@@ -2391,7 +2391,7 @@
         "party": "Lakshmi Naramma B."
       },
       "read": false,
-      "createdAt": "2026-12-29T07:05:22.408Z"
+      "createdAt": "2026-12-29T17:02:28.679Z"
     },
     {
       "id": "not-6",
@@ -2402,7 +2402,7 @@
         "stage": "in_transit"
       },
       "read": false,
-      "createdAt": "2026-12-29T07:05:22.408Z"
+      "createdAt": "2026-12-29T17:02:28.679Z"
     },
     {
       "id": "not-7",
@@ -2413,7 +2413,7 @@
         "qty": 6
       },
       "read": false,
-      "createdAt": "2026-12-18T07:05:22.408Z"
+      "createdAt": "2026-12-18T17:02:28.679Z"
     },
     {
       "id": "not-8",
@@ -2423,7 +2423,7 @@
         "contract": "FS-FC-2026-503"
       },
       "read": false,
-      "createdAt": "2026-12-20T07:05:22.408Z"
+      "createdAt": "2026-12-20T17:02:28.679Z"
     },
     {
       "id": "not-9",
@@ -2433,7 +2433,7 @@
         "contract": "FS-FC-2026-504"
       },
       "read": false,
-      "createdAt": "2026-12-21T07:05:22.408Z"
+      "createdAt": "2026-12-21T17:02:28.679Z"
     },
     {
       "id": "not-10",
@@ -2443,7 +2443,7 @@
         "contract": "FS-FC-2026-505"
       },
       "read": false,
-      "createdAt": "2026-12-21T07:05:22.408Z"
+      "createdAt": "2026-12-21T17:02:28.679Z"
     }
   ],
   "ratings": [
@@ -2456,7 +2456,7 @@
       "onTimeScore": 4,
       "paymentScore": 5,
       "comment": "Clean wheat lot, properly bagged and delivered on schedule.",
-      "createdAt": "2026-12-26T07:05:22.408Z"
+      "createdAt": "2026-12-26T17:02:28.679Z"
     }
   ],
   "trustScores": [
@@ -2487,7 +2487,7 @@
           "score": 82
         }
       ],
-      "updatedAt": "2026-12-29T07:05:22.408Z"
+      "updatedAt": "2026-12-29T17:02:28.679Z"
     },
     {
       "entityId": "fpo-guntur",
@@ -2516,7 +2516,7 @@
           "score": 70
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "fpo-warangal",
@@ -2545,7 +2545,7 @@
           "score": 76
         }
       ],
-      "updatedAt": "2026-12-26T07:05:22.408Z"
+      "updatedAt": "2026-12-26T17:02:28.679Z"
     },
     {
       "entityId": "user-buyer-1",
@@ -2574,7 +2574,7 @@
           "score": 92
         }
       ],
-      "updatedAt": "2026-12-29T07:05:22.408Z"
+      "updatedAt": "2026-12-29T17:02:28.679Z"
     },
     {
       "entityId": "user-buyer-2",
@@ -2603,7 +2603,7 @@
           "score": 80
         }
       ],
-      "updatedAt": "2026-12-27T07:05:22.408Z"
+      "updatedAt": "2026-12-27T17:02:28.679Z"
     },
     {
       "entityId": "user-buyer-3",
@@ -2632,7 +2632,7 @@
           "score": 70
         }
       ],
-      "updatedAt": "2026-12-27T07:05:22.408Z"
+      "updatedAt": "2026-12-27T17:02:28.679Z"
     },
     {
       "entityId": "farmer-1",
@@ -2661,7 +2661,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-2",
@@ -2690,7 +2690,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-3",
@@ -2719,7 +2719,7 @@
           "score": 70
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-4",
@@ -2748,7 +2748,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-5",
@@ -2777,7 +2777,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-6",
@@ -2806,7 +2806,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-7",
@@ -2835,7 +2835,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-8",
@@ -2864,7 +2864,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-9",
@@ -2893,7 +2893,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.679Z"
     },
     {
       "entityId": "farmer-10",
@@ -2922,7 +2922,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.680Z"
     },
     {
       "entityId": "farmer-11",
@@ -2951,7 +2951,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.680Z"
     },
     {
       "entityId": "farmer-12",
@@ -2980,7 +2980,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.680Z"
     },
     {
       "entityId": "farmer-13",
@@ -3009,7 +3009,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.680Z"
     },
     {
       "entityId": "farmer-14",
@@ -3038,7 +3038,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.680Z"
     },
     {
       "entityId": "farmer-15",
@@ -3067,7 +3067,7 @@
           "score": 100
         }
       ],
-      "updatedAt": "2026-12-28T07:05:22.408Z"
+      "updatedAt": "2026-12-28T17:02:28.680Z"
     }
   ],
   "trustScoreEvents": [
@@ -3080,7 +3080,7 @@
       "params": {
         "contract": "FS-BC-2026-101"
       },
-      "createdAt": "2026-12-29T07:05:22.408Z"
+      "createdAt": "2026-12-29T17:02:28.680Z"
     },
     {
       "id": "te-2",
@@ -3091,7 +3091,7 @@
       "params": {
         "contract": "FS-BC-2026-101"
       },
-      "createdAt": "2026-12-26T07:05:22.408Z"
+      "createdAt": "2026-12-26T17:02:28.680Z"
     },
     {
       "id": "te-3",
@@ -3102,7 +3102,7 @@
       "params": {
         "contract": "FS-BC-2026-101"
       },
-      "createdAt": "2026-12-19T07:05:22.408Z"
+      "createdAt": "2026-12-19T17:02:28.680Z"
     },
     {
       "id": "te-4",
@@ -3113,7 +3113,7 @@
       "params": {
         "contract": "FS-BC-2026-094"
       },
-      "createdAt": "2026-12-26T07:05:22.408Z"
+      "createdAt": "2026-12-26T17:02:28.680Z"
     },
     {
       "id": "te-5",
@@ -3124,7 +3124,7 @@
       "params": {
         "contract": "FS-FC-2026-501"
       },
-      "createdAt": "2026-12-24T07:05:22.408Z"
+      "createdAt": "2026-12-24T17:02:28.680Z"
     },
     {
       "id": "te-6",
@@ -3135,7 +3135,7 @@
       "params": {
         "contract": "FS-FC-2026-503"
       },
-      "createdAt": "2026-12-16T07:05:22.408Z"
+      "createdAt": "2026-12-16T17:02:28.680Z"
     },
     {
       "id": "te-7",
@@ -3146,7 +3146,7 @@
       "params": {
         "contract": "FS-BC-2026-094"
       },
-      "createdAt": "2026-12-26T07:05:22.408Z"
+      "createdAt": "2026-12-26T17:02:28.680Z"
     }
   ],
   "mandiPrices": [
@@ -3168,7 +3168,7 @@
       "modalPricePerQuintal": 3050,
       "mspPerQuintal": 2300,
       "priceDate": "2026-12-30",
-      "fetchedAt": "2026-12-30T07:05:22.409Z",
+      "fetchedAt": "2026-12-30T17:02:28.680Z",
       "source": "demo"
     },
     {
@@ -3189,7 +3189,7 @@
       "modalPricePerQuintal": 2980,
       "mspPerQuintal": 2300,
       "priceDate": "2026-12-30",
-      "fetchedAt": "2026-12-30T07:05:22.409Z",
+      "fetchedAt": "2026-12-30T17:02:28.680Z",
       "source": "demo"
     },
     {
@@ -3209,7 +3209,7 @@
       "maxPricePerQuintal": 17600,
       "modalPricePerQuintal": 16800,
       "priceDate": "2026-12-30",
-      "fetchedAt": "2026-12-30T07:05:22.409Z",
+      "fetchedAt": "2026-12-30T17:02:28.680Z",
       "source": "demo"
     },
     {
@@ -3229,7 +3229,7 @@
       "maxPricePerQuintal": 2100,
       "modalPricePerQuintal": 1780,
       "priceDate": "2026-12-30",
-      "fetchedAt": "2026-12-30T07:05:22.409Z",
+      "fetchedAt": "2026-12-30T17:02:28.680Z",
       "source": "demo"
     },
     {
@@ -3250,7 +3250,7 @@
       "modalPricePerQuintal": 2660,
       "mspPerQuintal": 2275,
       "priceDate": "2026-12-30",
-      "fetchedAt": "2026-12-30T07:05:22.409Z",
+      "fetchedAt": "2026-12-30T17:02:28.680Z",
       "source": "demo"
     },
     {
@@ -3270,76 +3270,76 @@
       "maxPricePerQuintal": 2550,
       "modalPricePerQuintal": 2290,
       "priceDate": "2026-12-30",
-      "fetchedAt": "2026-12-30T07:05:22.409Z",
+      "fetchedAt": "2026-12-30T17:02:28.680Z",
       "source": "demo"
     }
   ],
   "negotiations": [
     {
-      "id": "neg-53360982",
+      "id": "neg-22a4fa05",
       "bidId": "bid-1",
       "status": "agreed",
       "currentRound": 1,
       "maxRounds": 5,
       "offerExpiryHours": 48,
-      "lastOfferId": "noff-95987e3a",
-      "agreedOfferId": "noff-95987e3a",
-      "createdAt": "2026-12-17T07:05:22.408Z",
-      "updatedAt": "2026-12-30T07:05:22.409Z"
+      "lastOfferId": "noff-e053d9bb",
+      "agreedOfferId": "noff-e053d9bb",
+      "createdAt": "2026-12-17T17:02:28.679Z",
+      "updatedAt": "2026-12-30T17:02:28.681Z"
     },
     {
-      "id": "neg-35ce0e02",
+      "id": "neg-fb01baa0",
       "bidId": "bid-2",
       "status": "agreed",
       "currentRound": 1,
       "maxRounds": 5,
       "offerExpiryHours": 48,
-      "lastOfferId": "noff-0cd6e5d3",
-      "agreedOfferId": "noff-0cd6e5d3",
-      "createdAt": "2026-12-21T07:05:22.408Z",
-      "updatedAt": "2026-12-30T07:05:22.409Z"
+      "lastOfferId": "noff-3d2d2543",
+      "agreedOfferId": "noff-3d2d2543",
+      "createdAt": "2026-12-21T17:02:28.679Z",
+      "updatedAt": "2026-12-30T17:02:28.681Z"
     },
     {
-      "id": "neg-e35fabdf",
+      "id": "neg-66baa521",
       "bidId": "bid-3",
       "status": "agreed",
       "currentRound": 1,
       "maxRounds": 5,
       "offerExpiryHours": 48,
-      "lastOfferId": "noff-71fd5d3a",
-      "agreedOfferId": "noff-71fd5d3a",
-      "createdAt": "2026-12-24T07:05:22.408Z",
-      "updatedAt": "2026-12-30T07:05:22.409Z"
+      "lastOfferId": "noff-e4ca6660",
+      "agreedOfferId": "noff-e4ca6660",
+      "createdAt": "2026-12-24T17:02:28.679Z",
+      "updatedAt": "2026-12-30T17:02:28.681Z"
     },
     {
-      "id": "neg-76abc920",
+      "id": "neg-55b02d1c",
       "bidId": "bid-4",
       "status": "open",
       "currentRound": 1,
       "maxRounds": 5,
       "offerExpiryHours": 48,
       "awaitingRole": "buyer",
-      "lastOfferId": "noff-4a56c61d",
-      "createdAt": "2026-12-29T07:05:22.408Z",
-      "updatedAt": "2026-12-30T07:05:22.410Z"
+      "lastOfferId": "noff-527e2251",
+      "createdAt": "2026-12-29T17:02:28.679Z",
+      "updatedAt": "2026-12-30T17:02:28.681Z"
     },
     {
-      "id": "neg-c81b08d3",
+      "id": "neg-e49de86a",
       "bidId": "bid-5",
       "status": "agreed",
       "currentRound": 1,
       "maxRounds": 5,
       "offerExpiryHours": 48,
-      "lastOfferId": "noff-195ea0ff",
-      "agreedOfferId": "noff-195ea0ff",
-      "createdAt": "2026-12-25T07:05:22.408Z",
-      "updatedAt": "2026-12-30T07:05:22.410Z"
+      "lastOfferId": "noff-21c39b07",
+      "agreedOfferId": "noff-21c39b07",
+      "createdAt": "2026-12-25T17:02:28.679Z",
+      "updatedAt": "2026-12-30T17:02:28.682Z"
     }
   ],
   "negotiationOffers": [
     {
-      "id": "noff-95987e3a",
-      "negotiationId": "neg-53360982",
+      "id": "noff-e053d9bb",
+      "negotiationId": "neg-22a4fa05",
       "bidId": "bid-1",
       "round": 1,
       "fromRole": "fpo",
@@ -3353,12 +3353,12 @@
       "reasonCode": "other",
       "note": "30 tonnes fully backed by 5 member farmers with clean moisture reports.",
       "status": "accepted",
-      "expiresAt": "2026-12-19T07:05:22.408Z",
-      "createdAt": "2026-12-17T07:05:22.408Z"
+      "expiresAt": "2026-12-19T17:02:28.679Z",
+      "createdAt": "2026-12-17T17:02:28.679Z"
     },
     {
-      "id": "noff-0cd6e5d3",
-      "negotiationId": "neg-35ce0e02",
+      "id": "noff-3d2d2543",
+      "negotiationId": "neg-fb01baa0",
       "bidId": "bid-2",
       "round": 1,
       "fromRole": "fpo",
@@ -3372,12 +3372,12 @@
       "reasonCode": "other",
       "note": "Completing the remaining 20 tonnes for immediate harvest pickup.",
       "status": "accepted",
-      "expiresAt": "2026-12-23T07:05:22.408Z",
-      "createdAt": "2026-12-21T07:05:22.408Z"
+      "expiresAt": "2026-12-23T17:02:28.679Z",
+      "createdAt": "2026-12-21T17:02:28.679Z"
     },
     {
-      "id": "noff-71fd5d3a",
-      "negotiationId": "neg-e35fabdf",
+      "id": "noff-e4ca6660",
+      "negotiationId": "neg-66baa521",
       "bidId": "bid-3",
       "round": 1,
       "fromRole": "fpo",
@@ -3391,12 +3391,12 @@
       "reasonCode": "other",
       "note": "Export-grade Teja S-17 lots ready for inspection.",
       "status": "accepted",
-      "expiresAt": "2026-12-26T07:05:22.408Z",
-      "createdAt": "2026-12-24T07:05:22.408Z"
+      "expiresAt": "2026-12-26T17:02:28.679Z",
+      "createdAt": "2026-12-24T17:02:28.679Z"
     },
     {
-      "id": "noff-4a56c61d",
-      "negotiationId": "neg-76abc920",
+      "id": "noff-527e2251",
+      "negotiationId": "neg-55b02d1c",
       "bidId": "bid-4",
       "round": 1,
       "fromRole": "fpo",
@@ -3410,12 +3410,12 @@
       "reasonCode": "other",
       "note": "Morning harvest dispatch within 4 hours of pickup.",
       "status": "pending",
-      "expiresAt": "2027-01-01T07:05:22.410Z",
-      "createdAt": "2026-12-29T07:05:22.408Z"
+      "expiresAt": "2027-01-01T17:02:28.681Z",
+      "createdAt": "2026-12-29T17:02:28.679Z"
     },
     {
-      "id": "noff-195ea0ff",
-      "negotiationId": "neg-c81b08d3",
+      "id": "noff-21c39b07",
+      "negotiationId": "neg-e49de86a",
       "bidId": "bid-5",
       "round": 1,
       "fromRole": "fpo",
@@ -3429,16 +3429,16 @@
       "reasonCode": "other",
       "note": "Ready for dispatch to Khammam Agro Park.",
       "status": "accepted",
-      "expiresAt": "2026-12-27T07:05:22.408Z",
-      "createdAt": "2026-12-25T07:05:22.408Z"
+      "expiresAt": "2026-12-27T17:02:28.679Z",
+      "createdAt": "2026-12-25T17:02:28.679Z"
     }
   ],
   "negotiationAuditLogs": [
     {
-      "id": "naud-e170bd8c",
-      "negotiationId": "neg-c81b08d3",
+      "id": "naud-c93c47fa",
+      "negotiationId": "neg-e49de86a",
       "bidId": "bid-5",
-      "offerId": "noff-195ea0ff",
+      "offerId": "noff-21c39b07",
       "actorUserId": "user-fpo-3",
       "actorRole": "fpo",
       "actorName": "Anil Kumar Mekala",
@@ -3451,13 +3451,13 @@
         "qty": 18,
         "date": "2027-01-25"
       },
-      "createdAt": "2026-12-30T07:05:22.410Z"
+      "createdAt": "2026-12-30T17:02:28.682Z"
     },
     {
-      "id": "naud-36fa1da3",
-      "negotiationId": "neg-76abc920",
+      "id": "naud-32c8618a",
+      "negotiationId": "neg-55b02d1c",
       "bidId": "bid-4",
-      "offerId": "noff-4a56c61d",
+      "offerId": "noff-527e2251",
       "actorUserId": "user-fpo-3",
       "actorRole": "fpo",
       "actorName": "Anil Kumar Mekala",
@@ -3470,13 +3470,13 @@
         "qty": 12,
         "date": "2027-01-11"
       },
-      "createdAt": "2026-12-30T07:05:22.410Z"
+      "createdAt": "2026-12-30T17:02:28.681Z"
     },
     {
-      "id": "naud-b446b251",
-      "negotiationId": "neg-e35fabdf",
+      "id": "naud-1d13a785",
+      "negotiationId": "neg-66baa521",
       "bidId": "bid-3",
-      "offerId": "noff-71fd5d3a",
+      "offerId": "noff-e4ca6660",
       "actorUserId": "user-fpo-2",
       "actorRole": "fpo",
       "actorName": "Suresh Babu Konda",
@@ -3489,13 +3489,13 @@
         "qty": 18,
         "date": "2027-01-21"
       },
-      "createdAt": "2026-12-30T07:05:22.410Z"
+      "createdAt": "2026-12-30T17:02:28.681Z"
     },
     {
-      "id": "naud-fd8b5433",
-      "negotiationId": "neg-35ce0e02",
+      "id": "naud-b787b146",
+      "negotiationId": "neg-fb01baa0",
       "bidId": "bid-2",
-      "offerId": "noff-0cd6e5d3",
+      "offerId": "noff-3d2d2543",
       "actorUserId": "user-fpo-2",
       "actorRole": "fpo",
       "actorName": "Suresh Babu Konda",
@@ -3508,13 +3508,13 @@
         "qty": 20,
         "date": "2027-01-13"
       },
-      "createdAt": "2026-12-30T07:05:22.409Z"
+      "createdAt": "2026-12-30T17:02:28.681Z"
     },
     {
-      "id": "naud-0e4e71cd",
-      "negotiationId": "neg-53360982",
+      "id": "naud-9a569d70",
+      "negotiationId": "neg-22a4fa05",
       "bidId": "bid-1",
-      "offerId": "noff-95987e3a",
+      "offerId": "noff-e053d9bb",
       "actorUserId": "user-fpo-1",
       "actorRole": "fpo",
       "actorName": "Venkat Reddy Gaddam",
@@ -3527,7 +3527,7 @@
         "qty": 30,
         "date": "2027-01-13"
       },
-      "createdAt": "2026-12-30T07:05:22.409Z"
+      "createdAt": "2026-12-30T17:02:28.681Z"
     }
   ],
   "smsDeliveryLog": [],
@@ -3544,8 +3544,10 @@
       "fileName": "crop_harvest_tomato_1797655896510.jpg",
       "fileType": "image/jpeg",
       "fileSize": 0,
-      "createdAt": "2026-12-28T07:05:22.408Z"
+      "createdAt": "2026-12-28T17:02:28.679Z"
     }
   ],
-  "stagedEvidenceUploads": []
+  "stagedEvidenceUploads": [],
+  "voiceNotes": [],
+  "stagedVoiceNotes": []
 }

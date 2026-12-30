@@ -1,9 +1,10 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatINR, getLocalized } from '../shared/constants.ts';
-import type { LangCode } from '../shared/types.ts';
+import type { LangCode, PublicUser } from '../shared/types.ts';
 import { LanguageToggle } from '../components/LanguageToggle.tsx';
+import { PWAInstallButton } from '../components/PWAInstallButton.tsx';
 import { ImageWithFallback } from '../components/StatusText.tsx';
 import { TrustScoreBadge } from '../components/TrustScoreBadge.tsx';
 
@@ -62,12 +63,16 @@ export function LandingPage({
   onLanguageChange,
   onOpenAuth,
   onDemoLogin,
+  offlineResumeProfile,
+  onResumeOffline,
 }: {
   summary: PublicSummary | null;
   lang: LangCode;
   onLanguageChange: (lang: LangCode) => void;
   onOpenAuth: () => void;
   onDemoLogin: (userId: string) => void;
+  offlineResumeProfile?: PublicUser | null;
+  onResumeOffline?: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -114,7 +119,8 @@ export function LandingPage({
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
             <LanguageToggle currentLang={lang} onChange={onLanguageChange} />
             <button
               type="button"
@@ -142,6 +148,20 @@ export function LandingPage({
                 {t('landing.heroSubtitle')}
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-2">
+                {offlineResumeProfile && onResumeOffline && (
+                  <button
+                    type="button"
+                    onClick={onResumeOffline}
+                    className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-5 py-3.5 text-sm sm:text-base font-semibold text-white hover:bg-amber-700 transition-colors min-h-[48px] cursor-pointer"
+                  >
+                    <WifiOff className="h-4 w-4 shrink-0" />
+                    <span>
+                      {t('offline.continueOfflineAs', {
+                        name: getLocalized(offlineResumeProfile, 'name', lang),
+                      })}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onOpenAuth}

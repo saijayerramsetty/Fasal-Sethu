@@ -23,11 +23,24 @@ import type {
   LangCode,
   TrustScoreEvent,
   TrustScoreRecord,
+  VoiceNote,
 } from '../shared/types.ts';
 import { StatusLabel } from './StatusText.tsx';
 import { PriceBreakdown } from './PriceBreakdown.tsx';
 import { LanguageToggle } from './LanguageToggle.tsx';
 import { TrustScoreBadge } from './TrustScoreBadge.tsx';
+import { VoiceNoteRecorder, type RecordedVoiceNote } from './VoiceNoteRecorder.tsx';
+import { VoiceNoteList } from './VoiceNotePlayer.tsx';
+import { VoiceInputButton } from './VoiceInputButton.tsx';
+import { SyncBadge } from './SyncBadge.tsx';
+import type { OutboxItem } from '../lib/offlineDb.ts';
+
+export interface VoiceNoteSubmitPayload {
+  stagedVoiceNoteId?: string;
+  voiceNoteDataUrl?: string;
+  voiceNoteFileName?: string;
+  voiceNoteDurationSec?: number;
+}
 
 interface ContractViewerModalProps {
   open: boolean;
@@ -44,12 +57,21 @@ interface ContractViewerModalProps {
   changeRequests: ChangeRequest[];
   trustScores?: TrustScoreRecord[];
   trustScoreEvents?: TrustScoreEvent[];
+  voiceNotes?: VoiceNote[];
+  token?: string;
   lang: LangCode;
   onLanguageChange: (lang: LangCode) => void;
   canAccept?: boolean;
   onAcceptWithOtp?: (otp: string) => Promise<void>;
-  onProposeChange?: (field: string, value: string, reason: string) => Promise<void>;
+  onProposeChange?: (
+    field: string,
+    value: string,
+    reason: string,
+    voiceNote?: VoiceNoteSubmitPayload
+  ) => Promise<void>;
   onRespondChange?: (id: string, decision: 'accepted' | 'rejected') => Promise<void>;
+  isOnline?: boolean;
+  pendingConfirmItem?: OutboxItem;
 }
 
 export function ContractViewerModal({
@@ -67,12 +89,16 @@ export function ContractViewerModal({
   changeRequests,
   trustScores = [],
   trustScoreEvents = [],
+  voiceNotes = [],
+  token,
   lang,
   onLanguageChange,
   canAccept,
   onAcceptWithOtp,
   onProposeChange,
   onRespondChange,
+  isOnline = true,
+  pendingConfirmItem,
 }: ContractViewerModalProps) {
   const { t } = useTranslation();
   const [speaking, setSpeaking] = useState(false);
@@ -86,6 +112,7 @@ export function ContractViewerModal({
   );
   const [changeValue, setChangeValue] = useState('');
   const [changeReason, setChangeReason] = useState('');
+  const [changeVoice, setChangeVoice] = useState<RecordedVoiceNote | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -273,11 +300,22 @@ export function ContractViewerModal({
   async function submitChangeRequest(e: React.FormEvent) {
     e.preventDefault();
     if (!onProposeChange) return;
+    if (changeVoice?.status === 'uploading') return;
     setErrorMsg('');
+    const voicePayload: VoiceNoteSubmitPayload | undefined = changeVoice
+      ? changeVoice.stagedVoiceNoteId
+        ? { stagedVoiceNoteId: changeVoice.stagedVoiceNoteId }
+        : {
+            voiceNoteDataUrl: changeVoice.dataUrl,
+            voiceNoteFileName: changeVoice.fileName,
+            voiceNoteDurationSec: changeVoice.durationSec,
+          }
+      : undefined;
     try {
-      await onProposeChange(changeField, changeValue, changeReason);
+      await onProposeChange(changeField, changeValue, changeReason, voicePayload);
       setChangeValue('');
       setChangeReason('');
+      setChangeVoice(null);
       setShowChangeForm(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t('errors.generic'));
@@ -363,7 +401,10 @@ export function ContractViewerModal({
                 <span>v{record.version}</span>
               </div>
             </div>
-            <StatusLabel status={record.status} />
+            <div className="flex flex-wrap items-center gap-2">
+              {pendingConfirmItem && <SyncBadge status={pendingConfirmItem.status} compact />}
+              <StatusLabel status={record.status} />
+            </div>
           </div>
 
           {/* Parties with Trust Scores */}
@@ -526,6 +567,16 @@ export function ContractViewerModal({
                   {acceptBusy ? t('auth.loading') : t('common.accept')}
                 </button>
               </div>
+              {!isOnline && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  {t('offline.offlineAcceptHint')}
+                </p>
+              )}
+              {pendingConfirmItem?.serverNote && pendingConfirmItem.status === 'rejected' && (
+                <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                  {pendingConfirmItem.serverNote}
+                </p>
+              )}
               {errorMsg && <p className="text-sm text-[#991B1B]">{errorMsg}</p>}
             </form>
           )}
@@ -573,35 +624,66 @@ export function ContractViewerModal({
                   </div>
                   <div>
                     <label className="block text-xs text-[#536058] mb-1">{t('common.proposedValue')}</label>
-                    <input
-                      type="text"
-                      required
-                      value={changeValue}
-                      onChange={(e) => setChangeValue(e.target.value)}
-                      className="w-full rounded-lg border border-[#D4D0C5] bg-white px-3 py-2 text-sm"
-                    />
+                    <div className="flex items-start gap-1.5">
+                      <input
+                        type="text"
+                        required
+                        value={changeValue}
+                        onChange={(e) => setChangeValue(e.target.value)}
+                        className="w-full rounded-lg border border-[#D4D0C5] bg-white px-3 py-2 text-sm min-h-[38px]"
+                      />
+                      <VoiceInputButton
+                        lang={lang}
+                        mode={
+                          changeField === 'pricePerTonne' || changeField === 'buyerPricePerTonne'
+                            ? 'number'
+                            : 'text'
+                        }
+                        onResult={(v) => setChangeValue(v)}
+                      />
+                    </div>
                   </div>
                 </div>
                 <div>
                   <label className="block text-xs text-[#536058] mb-1">{t('common.reason')}</label>
-                  <input
-                    type="text"
-                    required
-                    value={changeReason}
-                    onChange={(e) => setChangeReason(e.target.value)}
-                    className="w-full rounded-lg border border-[#D4D0C5] bg-white px-3 py-2 text-sm"
-                  />
+                  <div className="flex items-start gap-1.5">
+                    <input
+                      type="text"
+                      required
+                      value={changeReason}
+                      onChange={(e) => setChangeReason(e.target.value)}
+                      className="w-full rounded-lg border border-[#D4D0C5] bg-white px-3 py-2 text-sm min-h-[38px]"
+                    />
+                    <VoiceInputButton lang={lang} mode="text" onResult={(v) => setChangeReason(v)} />
+                  </div>
                 </div>
+                {token && (
+                  <div>
+                    <label className="block text-xs text-[#536058] mb-1.5">
+                      {t('voice.voiceNoteLabel')}
+                    </label>
+                    <VoiceNoteRecorder
+                      token={token}
+                      value={changeVoice}
+                      onChange={setChangeVoice}
+                      compact
+                    />
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#1B5E3A] px-4 py-2 text-sm font-medium text-white cursor-pointer"
+                    disabled={changeVoice?.status === 'uploading'}
+                    className="rounded-lg bg-[#1B5E3A] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 cursor-pointer"
                   >
                     {t('common.submit')}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowChangeForm(false)}
+                    onClick={() => {
+                      setChangeVoice(null);
+                      setShowChangeForm(false);
+                    }}
                     className="rounded-lg border border-[#D4D0C5] px-4 py-2 text-sm cursor-pointer"
                   >
                     {t('common.cancel')}
@@ -613,37 +695,50 @@ export function ContractViewerModal({
             {changeRequests.length > 0 && (
               <div className="divide-y divide-[#E2DFD7]">
                 {changeRequests.map((cr) => (
-                  <div key={cr.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <div>
-                      <span className="font-medium text-[#1B241E]">
-                        {getLocalized(cr, 'requestedByName', lang)}
-                      </span>
-                      <span className="text-[#536058]">
-                        {' '}· {t(`contractFields.${cr.fieldName}`, { defaultValue: cr.fieldName })}: {cr.oldValue} → <strong>{cr.proposedValue}</strong>
-                      </span>
-                      <p className="text-xs text-[#536058] mt-0.5">{cr.reason}</p>
+                  <div key={cr.id} className="py-2.5 space-y-2 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-medium text-[#1B241E]">
+                          {getLocalized(cr, 'requestedByName', lang)}
+                        </span>
+                        <span className="text-[#536058]">
+                          {' '}· {t(`contractFields.${cr.fieldName}`, { defaultValue: cr.fieldName })}: {cr.oldValue} → <strong>{cr.proposedValue}</strong>
+                        </span>
+                        <p className="text-xs text-[#536058] mt-0.5">{cr.reason}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <StatusLabel status={cr.status} />
+                        {cr.status === 'pending' && onRespondChange && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onRespondChange(cr.id, 'accepted')}
+                              className="rounded bg-[#1B5E3A] px-2.5 py-1 text-xs font-medium text-white cursor-pointer"
+                            >
+                              {t('common.accept')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRespondChange(cr.id, 'rejected')}
+                              className="rounded border border-[#D4D0C5] px-2.5 py-1 text-xs font-medium cursor-pointer"
+                            >
+                              {t('common.reject')}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <StatusLabel status={cr.status} />
-                      {cr.status === 'pending' && onRespondChange && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onRespondChange(cr.id, 'accepted')}
-                            className="rounded bg-[#1B5E3A] px-2.5 py-1 text-xs font-medium text-white cursor-pointer"
-                          >
-                            {t('common.accept')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onRespondChange(cr.id, 'rejected')}
-                            className="rounded border border-[#D4D0C5] px-2.5 py-1 text-xs font-medium cursor-pointer"
-                          >
-                            {t('common.reject')}
-                          </button>
-                        </>
-                      )}
-                    </div>
+                    {token && (
+                      <VoiceNoteList
+                        notes={voiceNotes.filter(
+                          (v) => v.targetType === 'change_request' && v.targetId === cr.id
+                        )}
+                        targetType="change_request"
+                        targetId={cr.id}
+                        token={token}
+                        lang={lang}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
