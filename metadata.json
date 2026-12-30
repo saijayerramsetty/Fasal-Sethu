@@ -1,0 +1,6 @@
+{
+  "name": "Fasal Setu",
+  "description": "The farmer's word, finally on record. Assured contract farming platform connecting bulk buyers, FPOs, and farmers in English, Hindi, and Telugu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
